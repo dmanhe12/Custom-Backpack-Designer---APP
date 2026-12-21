@@ -1,30 +1,52 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'package:custom_backpack_designer/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'package:custom_backpack_designer/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets(
+    'Customize, replace a pocket, restore a draft and compare saved designs',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1200, 1400);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      Future<void> tap(String text) async {
+        await tester.tap(find.text(text).first);
+        await tester.pumpAndSettle();
+      }
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+      Future<void> restart() async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(const MyApp());
+        await tester.pumpAndSettle();
+      }
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
-  });
+      await restart();
+      await tap('Tự thiết kế');
+      await tap('Túi bình nước');
+      await tap('Túi khóa kéo');
+      await tap('Thay túi');
+      expect(find.text('450.000 đ'), findsOneWidget);
+      await restart();
+      await tap('Tiếp tục');
+      expect(find.text('450.000 đ'), findsOneWidget);
+      await tap('Lưu thiết kế');
+      await tap('Lưu');
+      await tap('Cửa hàng');
+      await tester.tap(find.text('Tự thiết kế').last);
+      await tester.pumpAndSettle();
+      await tap('Lưu thiết kế');
+      await tap('Lưu');
+      await restart();
+      await tap('Bộ sưu tập');
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.byType(Checkbox).at(i));
+        await tester.pumpAndSettle();
+      }
+      await tap('So sánh (2/2)');
+      expect(find.text('Chênh lệch: 40.000 đ'), findsOneWidget);
+    },
+  );
 }
