@@ -152,6 +152,21 @@ class _CatalogPageState extends State<CatalogPage> {
       design,
       key: ObjectKey(design),
       onChooseModel: () => setState(() => editing = null),
+      onSwitchModel: (modelId) {
+        final switched = Design(
+          modelId,
+          id: design.id,
+          name: design.name,
+          color: design.color,
+          pocket: design.pocket,
+          charm: design.charm,
+        );
+        setState(() {
+          editing = switched;
+          draft = switched.copy();
+        });
+        persist();
+      },
       onDraft: (v) {
         setState(() => draft = v.copy());
         persist();
@@ -520,6 +535,12 @@ class _CatalogPageState extends State<CatalogPage> {
                         ],
                       ),
                     ),
+                    IconButton.outlined(
+                      tooltip: 'Chỉnh sửa mẫu này',
+                      onPressed: () => open(previewDesign),
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                    ),
+                    const SizedBox(width: 8),
                     FilledButton.icon(
                       onPressed: () => showProduct(p),
                       icon: const Icon(Icons.tune_rounded, size: 18),

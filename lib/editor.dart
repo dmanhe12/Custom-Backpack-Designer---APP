@@ -13,9 +13,11 @@ class Designer extends StatefulWidget {
     required this.onDraft,
     required this.onSave,
     required this.onChooseModel,
+    this.onSwitchModel,
     super.key,
   });
   final VoidCallback onChooseModel;
+  final ValueChanged<String>? onSwitchModel;
   final Design design;
   final ValueChanged<Design> onDraft, onSave;
   @override
@@ -409,6 +411,26 @@ class _DesignerState extends State<Designer> {
             ],
           );
           final controls = <Widget>[
+            if (widget.onSwitchModel != null)
+              _sectionCard(
+                title: 'Chọn dáng balo (Model)',
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final p in catalogProducts)
+                      ChoiceChip(
+                        label: Text('${p.name} · ${p.liters}L'),
+                        selected: d.model == p.id,
+                        onSelected: (selected) {
+                          if (selected && d.model != p.id) {
+                            widget.onSwitchModel!(p.id);
+                          }
+                        },
+                      ),
+                  ],
+                ),
+              ),
             _sectionCard(
               title: 'Phối nhanh',
               child: Wrap(

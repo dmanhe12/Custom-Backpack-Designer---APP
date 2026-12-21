@@ -1,18 +1,94 @@
-# Custom-Backpack-Designer---APP
-Ứng dụng thiết kế balo theo ý thích
+# Custom Backpack Designer — PackCraft Studio
 
-Custom Backpack Designer là đồ án chủ đề 11. Nhóm chọn Flutter và ngôn ngữ Dart để phát triển ứng dụng cho Android và iOS. Người dùng có thể thử các cách phối balo, xem giá thay đổi theo từng lựa chọn rồi lưu lại hai phương án để so sánh. Các đoạn dưới đây mô tả chức năng và cách triển khai dự kiến của nhóm.
+Ứng dụng di động thiết kế balo theo ý thích (Đồ án chủ đề 11), xây dựng bằng **Flutter** và **Dart** cho Android, iOS và Web.
 
-Màn hình danh mục hiển thị dung tích và giá gốc của từng mẫu balo. Khi chọn một mẫu, người dùng sẽ thấy các màu, loại túi và phụ kiện mà mẫu đó hỗ trợ. Ở màn hình thiết kế, mỗi lần đổi màu, thêm túi hoặc tháo phụ kiện, hình xem trước sẽ cập nhật theo. Nhóm dự kiến dùng `Stack` của Flutter để xếp ảnh thân balo, túi và phụ kiện thành từng lớp, kèm nhãn chú thích trên hình nhìn từ phía trước hoặc bên hông.
+## Tính năng chính
 
-Một mẫu có thể hỗ trợ hai phụ kiện nhưng chỉ đủ chỗ để gắn một trong hai. Ví dụ, nếu túi bình nước và túi khóa kéo dùng chung vị trí bên phải, ứng dụng cần chỉ rõ hai túi đang tranh cùng vị trí và hướng dẫn người dùng bỏ một túi. Nhóm dự kiến dùng `ChangeNotifier` và `provider` để hình xem trước, cảnh báo và bảng giá cùng cập nhật từ cấu hình đang chỉnh.
+* **Cửa hàng balo có sẵn (Tab Cửa hàng):**
+  * Danh mục 6 mẫu balo với phom dáng 3D riêng biệt: **Campus (18L)**, **Laptop (24L)**, **Mini (12L)**, **Metro (20L)**, **Trail (30L)** và **Rolltop (26L)**.
+  * Tìm kiếm theo tên/kiểu dáng, lọc theo danh mục (`Đi học`, `Công sở`, `Dã ngoại`), xem chi tiết mẫu và mở chỉnh sửa trực tiếp.
+* **Trình thiết kế 3D & kiểm tra tương thích (Tab Tự thiết kế):**
+  * Tự chọn và đổi dáng balo (Model) trực tiếp trong trình thiết kế.
+  * Mô hình 3D xoay mượt bằng thao tác kéo, nút chọn nhanh góc nhìn (`Mặt trước`, `Góc 3/4`, `Hông phải`), xem toàn màn hình (phóng to/thu nhỏ, tự xoay 360°).
+  * Hiển thị nhãn bộ phận đang tùy chỉnh, hỗ trợ phối nhanh (preset) và hoàn tác/làm lại (`Undo`/`Redo`).
+  * Kiểm tra xung đột vị trí gắn túi hông phải (`Túi bình nước` vs `Túi khóa kéo`): hiển thị cảnh báo rõ ràng và cho phép bấm **Thay túi hiện tại**, tự động loại bỏ phí của túi cũ khi tính lại giá.
+* **Lưu trữ, so sánh và chia sẻ (Tab Bộ sưu tập):**
+  * Tự động lưu bản nháp đang chỉnh và danh sách thiết kế đã đặt tên bằng **SQLite (`sqflite`)** trên Android/iOS (tự động dự phòng `shared_preferences` khi chạy trên Web/Test).
+  * Mở lại bản đã lưu để chỉnh sửa, xóa thiết kế, chia sẻ bản tóm tắt cấu hình & tổng tiền qua menu chia sẻ của thiết bị (`share_plus`).
+  * Chọn 2 thiết kế để **So sánh** song song mô hình 3D, dung tích, màu sắc, túi hông, phụ kiện, bảng giá chi tiết và các khoản tạo nên chênh lệch.
 
-Bảng giá hiển thị giá gốc và từng khoản phụ thu. Khi người dùng thay túi, ứng dụng sẽ trừ phí của túi cũ trước khi cộng phí của túi mới. Chẳng hạn, với giá minh họa 400.000 đ cho thân balo và 40.000 đ cho túi bình nước, tổng là 440.000 đ. Nếu thêm áo trùm mưa giá 60.000 đ, tổng tăng lên 500.000 đ. Phần tính giá và kiểm tra xung đột sẽ được viết bằng Dart để có thể kiểm thử từng quy tắc riêng.
+---
 
-Người dùng có thể đặt tên cho hai thiết kế, chẳng hạn “Đi học” và “Đi mưa”, rồi đối chiếu dung tích, màu, loại túi, phụ kiện và giá. Khi bấm chia sẻ một thiết kế, ứng dụng dự kiến dùng `share_plus` để mở menu chia sẻ của điện thoại với bản tóm tắt cấu hình và tổng tiền.
+## Hướng dẫn cài đặt và chạy ứng dụng
 
-Nhóm dự kiến dùng SQLite qua thư viện `sqflite` để lưu danh mục, thiết kế đã đặt tên và bản đang chỉnh dở ngay trên thiết bị. Khi mở lại ứng dụng, người dùng có thể tiếp tục bản nháp hoặc mở một thiết kế đã lưu để chỉnh sửa.
+### 1. Yêu cầu môi trường
+* [Flutter SDK](https://docs.flutter.dev/get-started/install) (Dart SDK `^3.14.3`)
+* Git
+* Một trong các thiết bị chạy sau:
+  * **Android:** Điện thoại Android (bật *USB Debugging*) hoặc Android Emulator (Android Studio)
+  * **iOS:** Máy Mac có Xcode và iOS Simulator
+  * **Web (xem nhanh trên máy tính):** Google Chrome hoặc Microsoft Edge
 
-Mã nguồn được quản lý bằng Git và GitHub. Nhóm dự kiến dùng `flutter_test` để kiểm tra các thao tác thêm, bỏ, thay phụ kiện và `integration_test` để kiểm tra luồng lưu rồi mở lại thiết kế. Trong báo cáo, nhóm sẽ minh họa một xung đột trước và sau khi xử lý, đồng thời dùng bảng phụ thu của hai thiết kế hợp lệ để giải thích chênh lệch giá.
+Kiểm tra môi trường trước khi chạy:
+```bash
+flutter doctor
+```
 
-Mô hình balo 3D xoay được là phần mở rộng tùy chọn. Nếu triển khai, màu thân balo và phụ kiện trên mô hình sẽ khớp với cấu hình người dùng đang chọn.
+### 2. Tải mã nguồn và cài đặt thư viện
+```bash
+git clone https://github.com/dmanhe12/Custom-Backpack-Designer---APP.git
+cd Custom-Backpack-Designer---APP
+flutter pub get
+```
+
+### 3. Chạy ứng dụng
+
+Kiểm tra các thiết bị đang kết nối:
+```bash
+flutter devices
+```
+
+* **Chạy trên điện thoại Android / iOS / Emulator:**
+  ```bash
+  flutter run
+  ```
+* **Chạy nhanh trên trình duyệt Chrome:**
+  ```bash
+  flutter run -d chrome
+  ```
+
+### 4. Chạy kiểm tra mã nguồn và bộ test tự động
+```bash
+flutter analyze
+flutter test
+```
+
+### 5. Đóng gói file APK cài đặt cho Android
+```bash
+flutter build apk --release
+```
+File APK đầu ra nằm tại: `build/app/outputs/flutter-apk/app-release.apk`.
+
+---
+
+## Cấu trúc mã nguồn
+
+```text
+lib/
+├── main.dart            # Điểm khởi chạy và theme giao diện PackCraft Studio
+├── catalog_data.dart    # Dữ liệu danh mục sản phẩm, màu sắc, túi hông, phụ kiện & vị trí gắn
+├── design.dart          # Model cấu hình thiết kế (Design) và định dạng tiền tệ
+├── pricing.dart         # Hàm tính giá dùng chung (calculatePrice) và so sánh chênh lệch (comparePrices)
+├── compatibility.dart   # Quy tắc kiểm tra và xử lý xung đột vị trí gắn
+├── preview.dart         # Bộ dựng mô hình balo 3D xoay được
+├── editor.dart          # Màn hình trình thiết kế 3D, chọn model, undo/redo, showroom 360°
+├── catalog_page.dart    # Màn hình Cửa hàng, Bộ sưu tập (Thiết kế của tôi) và So sánh
+├── storage_service.dart # Lưu trữ cục bộ SQLite (sqflite) và fallback SharedPreferences
+└── share_helper.dart    # Tạo bản tóm tắt cấu hình và gọi menu chia sẻ (share_plus)
+
+test/
+├── pricing_test.dart        # Unit test danh mục và hàm tính giá (thêm, bỏ, thay túi, so sánh)
+├── compatibility_test.dart  # Unit test phát hiện và xử lý xung đột vị trí gắn
+├── share_test.dart          # Unit test đối chiếu nội dung chia sẻ với cấu hình thực tế
+└── widget_test.dart         # Widget test toàn bộ luồng cửa hàng, thiết kế 3D, lưu nháp và so sánh
+```
