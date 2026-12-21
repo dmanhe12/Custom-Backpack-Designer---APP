@@ -133,10 +133,18 @@ class StorageService {
       zipperLayout: (extra['zipperLayout'] as String?) ?? 'Cơ bản',
       material: (extra['material'] as String?) ?? 'Canvas',
       leftPocket: (extra['leftPocket'] as String?) ?? 'Không gắn',
+      pocketPos: (extra['pocketPos'] as String?) ?? 'Dưới',
+      leftPocketPos: (extra['leftPocketPos'] as String?) ?? 'Dưới',
+      swapSides: (extra['swapSides'] as bool?) ?? false,
+      charmPos: (extra['charmPos'] as String?) ?? 'Trái',
+      waterBottle: (extra['waterBottle'] as bool?) ?? false,
+      rainCover: (extra['rainCover'] as bool?) ?? false,
       reflective: (extra['reflective'] as bool?) ?? false,
       chestStrap: (extra['chestStrap'] as bool?) ?? false,
       backZip: (extra['backZip'] as bool?) ?? false,
+      sticker: (extra['sticker'] as String?) ?? 'Không gắn',
       monogram: (extra['monogram'] as String?) ?? '',
+      monogramColor: (extra['monogramColor'] as String?) ?? 'Nâu đậm',
     );
   }
 
@@ -152,10 +160,18 @@ class StorageService {
     'zipperLayout': d.zipperLayout,
     'material': d.material,
     'leftPocket': d.leftPocket,
+    'pocketPos': d.pocketPos,
+    'leftPocketPos': d.leftPocketPos,
+    'swapSides': d.swapSides,
+    'charmPos': d.charmPos,
+    'waterBottle': d.waterBottle,
+    'rainCover': d.rainCover,
     'reflective': d.reflective,
     'chestStrap': d.chestStrap,
     'backZip': d.backZip,
+    'sticker': d.sticker,
     'monogram': d.monogram,
+    'monogramColor': d.monogramColor,
   });
 
   Future<StoredState> load() async {

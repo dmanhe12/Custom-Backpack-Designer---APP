@@ -195,9 +195,22 @@ PriceBreakdown calculatePrice(Design design) {
   }
 
   addAccessory('charm', design.charm);
+  addAccessory('waterBottle', design.waterBottle);
+  addAccessory('rainCover', design.rainCover);
   addAccessory('reflective', design.reflective);
   addAccessory('chestStrap', design.chestStrap);
   addAccessory('backZip', design.backZip);
+
+  final stickerOpt = stickerByName(design.sticker);
+  if (stickerOpt.surcharge > 0) {
+    surcharges.add(
+      PriceLineItem(
+        label: 'Sticker ${stickerOpt.name}',
+        amount: stickerOpt.surcharge,
+        slotLabel: AttachSlot.frontLower.label,
+      ),
+    );
+  }
 
   final trimmedMonogram = design.monogram.trim();
   if (trimmedMonogram.isNotEmpty) {

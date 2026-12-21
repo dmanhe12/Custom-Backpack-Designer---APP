@@ -1,21 +1,28 @@
 import 'design.dart';
 
-/// Mô tả một xung đột vị trí gắn giữa hai tùy chọn trên balo.
+/// Mô tả một xung đột vị trí gắn giữa hai tùy chọn trên balo kèm đối chiếu giá.
 class CompatibilityConflict {
   const CompatibilityConflict({
     required this.slot,
     required this.currentOption,
     required this.requestedOption,
+    required this.currentPrice,
+    required this.requestedPrice,
   });
 
   final AttachSlot slot;
   final String currentOption;
   final String requestedOption;
+  final int currentPrice;
+  final int requestedPrice;
 
-  String get title => 'Vị trí ${slot.label.toLowerCase()} đã có túi';
+  int get priceDelta => requestedPrice - currentPrice;
+
+  String get title => 'Xung đột vị trí ${slot.label.toLowerCase()}';
 
   String get message =>
-      '$currentOption và ${requestedOption.toLowerCase()} cùng dùng vị trí ${slot.label.toLowerCase()}. '
+      'Vị trí ${slot.label.toLowerCase()} đang được sử dụng bởi $currentOption. '
+      '$currentOption và ${requestedOption.toLowerCase()} cùng dùng một vị trí. '
       'Thay túi hiện tại để gắn túi mới.';
 }
 
@@ -36,6 +43,8 @@ CompatibilityConflict? checkPocketConflict(
       slot: current.slot!,
       currentOption: current.name,
       requestedOption: requested.name,
+      currentPrice: current.surcharge,
+      requestedPrice: requested.surcharge,
     );
   }
 
@@ -59,6 +68,8 @@ CompatibilityConflict? checkLeftPocketConflict(
       slot: current.slot!,
       currentOption: current.name,
       requestedOption: requested.name,
+      currentPrice: current.surcharge,
+      requestedPrice: requested.surcharge,
     );
   }
 
@@ -66,9 +77,13 @@ CompatibilityConflict? checkLeftPocketConflict(
 }
 
 /// Áp dụng thao tác thay túi hông phải: loại bỏ túi cũ ở cùng vị trí và gắn túi mới.
+/// Nếu đang gắn bình nước mà đổi khỏi Túi bình nước thì tự tháo bình nước.
 Design resolvePocketConflict(Design design, String requestedPocket) {
   final updated = design.copy();
   updated.pocket = requestedPocket;
+  if (requestedPocket != 'Túi bình nước') {
+    updated.waterBottle = false;
+  }
   return updated;
 }
 

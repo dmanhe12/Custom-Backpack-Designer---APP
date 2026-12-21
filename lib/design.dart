@@ -40,20 +40,29 @@ class Design {
     this.zipperLayout = 'Cơ bản',
     this.material = 'Canvas',
     this.pocket = 'Không gắn',
+    this.pocketPos = 'Dưới',
     this.leftPocket = 'Không gắn',
+    this.leftPocketPos = 'Dưới',
+    this.swapSides = false,
     this.charm = false,
+    this.charmPos = 'Trái',
+    this.waterBottle = false,
+    this.rainCover = false,
     this.reflective = false,
     this.chestStrap = false,
     this.backZip = false,
+    this.sticker = 'Không gắn',
     this.monogram = '',
+    this.monogramColor = 'Nâu đậm',
   }) : color = color ?? productById(model).defaultColor,
        sizeScale = sizeScale ?? sizeByName(size).scale;
 
   final String model;
   String name, id, size, color, accentColor, strapColor, zipper, zipperLayout;
-  String material, pocket, leftPocket, monogram;
+  String material, pocket, pocketPos, leftPocket, leftPocketPos, charmPos;
+  String sticker, monogram, monogramColor;
   double sizeScale, frontPocketScale, sidePocketScale, strapWidthScale;
-  bool charm, reflective, chestStrap, backZip;
+  bool swapSides, charm, waterBottle, rainCover, reflective, chestStrap, backZip;
 
   BackpackProduct get product => productById(model);
   bool get laptop => model == 'Laptop';
@@ -76,9 +85,12 @@ class Design {
   String get accessorySummary {
     final items = <String>[
       if (charm) 'Móc khóa',
+      if (waterBottle) 'Bình nước',
+      if (rainCover) 'Áo trùm mưa',
       if (reflective) 'Dải phản quang',
       if (chestStrap) 'Đai ngực',
       if (backZip) 'Khóa ẩn lưng',
+      if (sticker != 'Không gắn') 'Sticker $sticker',
       if (monogram.trim().isNotEmpty) 'Thêu "${monogram.trim().toUpperCase()}"',
     ];
     return items.isEmpty ? 'Không gắn' : items.join(', ');
@@ -98,12 +110,20 @@ class Design {
       zipperLayout == other.zipperLayout &&
       material == other.material &&
       pocket == other.pocket &&
+      pocketPos == other.pocketPos &&
       leftPocket == other.leftPocket &&
+      leftPocketPos == other.leftPocketPos &&
+      swapSides == other.swapSides &&
       charm == other.charm &&
+      charmPos == other.charmPos &&
+      waterBottle == other.waterBottle &&
+      rainCover == other.rainCover &&
       reflective == other.reflective &&
       chestStrap == other.chestStrap &&
       backZip == other.backZip &&
-      monogram == other.monogram;
+      sticker == other.sticker &&
+      monogram == other.monogram &&
+      monogramColor == other.monogramColor;
 
   Map<String, dynamic> toJson() => {
     'model': model,
@@ -121,12 +141,20 @@ class Design {
     'zipperLayout': zipperLayout,
     'material': material,
     'pocket': pocket,
+    'pocketPos': pocketPos,
     'leftPocket': leftPocket,
+    'leftPocketPos': leftPocketPos,
+    'swapSides': swapSides,
     'charm': charm,
+    'charmPos': charmPos,
+    'waterBottle': waterBottle,
+    'rainCover': rainCover,
     'reflective': reflective,
     'chestStrap': chestStrap,
     'backZip': backZip,
+    'sticker': sticker,
     'monogram': monogram,
+    'monogramColor': monogramColor,
   };
 
   factory Design.fromJson(Map<String, dynamic> m) => Design(
@@ -145,12 +173,20 @@ class Design {
     zipperLayout: (m['zipperLayout'] as String?) ?? 'Cơ bản',
     material: (m['material'] as String?) ?? 'Canvas',
     pocket: (m['pocket'] as String?) ?? 'Không gắn',
+    pocketPos: (m['pocketPos'] as String?) ?? 'Dưới',
     leftPocket: (m['leftPocket'] as String?) ?? 'Không gắn',
+    leftPocketPos: (m['leftPocketPos'] as String?) ?? 'Dưới',
+    swapSides: (m['swapSides'] as bool?) ?? false,
     charm: (m['charm'] as bool?) ?? false,
+    charmPos: (m['charmPos'] as String?) ?? 'Trái',
+    waterBottle: (m['waterBottle'] as bool?) ?? false,
+    rainCover: (m['rainCover'] as bool?) ?? false,
     reflective: (m['reflective'] as bool?) ?? false,
     chestStrap: (m['chestStrap'] as bool?) ?? false,
     backZip: (m['backZip'] as bool?) ?? false,
+    sticker: (m['sticker'] as String?) ?? 'Không gắn',
     monogram: (m['monogram'] as String?) ?? '',
+    monogramColor: (m['monogramColor'] as String?) ?? 'Nâu đậm',
   );
 
   Design copy() => Design.fromJson(toJson());

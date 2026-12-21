@@ -370,6 +370,33 @@ const List<PocketOption> defaultLeftPockets = [
   ),
 ];
 
+const List<ColorOption> defaultMonogramColors = [
+  ColorOption(name: 'Nâu đậm', color: Color(0xff2f2419)),
+  ColorOption(name: 'Trắng', color: Color(0xfffafafa)),
+  ColorOption(name: 'Vàng kim', color: Color(0xffd4af37)),
+  ColorOption(name: 'Đỏ đô', color: Color(0xff8e2424)),
+];
+
+class StickerOption {
+  const StickerOption({
+    required this.name,
+    required this.symbol,
+    required this.surcharge,
+  });
+
+  final String name;
+  final String symbol;
+  final int surcharge;
+}
+
+const List<StickerOption> defaultStickers = [
+  StickerOption(name: 'Không gắn', symbol: '', surcharge: 0),
+  StickerOption(name: 'Ngôi sao', symbol: '★', surcharge: 20000),
+  StickerOption(name: 'Tia sét', symbol: '⚡', surcharge: 20000),
+  StickerOption(name: 'Trái tim', symbol: '♥', surcharge: 20000),
+  StickerOption(name: 'Kim cương', symbol: '◆', surcharge: 20000),
+];
+
 const List<AccessoryOption> defaultAccessories = [
   AccessoryOption(
     id: 'charm',
@@ -377,6 +404,20 @@ const List<AccessoryOption> defaultAccessories = [
     slot: AttachSlot.frontLower,
     surcharge: 25000,
     description: 'Móc trang trí gắn ở mặt trước túi phụ.',
+  ),
+  AccessoryOption(
+    id: 'waterBottle',
+    name: 'Bình nước',
+    slot: AttachSlot.rightSide,
+    surcharge: 45000,
+    description: 'Bình nước gắn vào túi bình nước bên hông.',
+  ),
+  AccessoryOption(
+    id: 'rainCover',
+    name: 'Áo trùm mưa',
+    slot: AttachSlot.frontLower,
+    surcharge: 60000,
+    description: 'Áo phủ chống nước toàn bộ thân balo khi trời mưa.',
   ),
   AccessoryOption(
     id: 'reflective',
@@ -431,6 +472,17 @@ ZipperLayoutOption zipperLayoutByName(String name) =>
       (z) => z.name == name,
       orElse: () => defaultZipperLayouts.first,
     );
+
+ColorOption monogramColorByName(String name) =>
+    defaultMonogramColors.firstWhere(
+      (c) => c.name == name,
+      orElse: () => defaultMonogramColors.first,
+    );
+
+StickerOption stickerByName(String name) => defaultStickers.firstWhere(
+  (s) => s.name == name,
+  orElse: () => defaultStickers.first,
+);
 
 /// Danh mục sản phẩm chuẩn của cửa hàng.
 const List<BackpackProduct> catalogProducts = [

@@ -275,17 +275,27 @@ class BagPainter extends CustomPainter {
       part(0, .3, .53, .58, .24, .12, frontPocketColor);
     }
 
-    // Right-side pocket
+    double sideY(String pos, {double fallback = .51}) => switch (pos) {
+      'Trên' => -.24,
+      'Giữa' => .16,
+      _ => fallback,
+    };
+
+    final rightSign = design.swapSides ? -1.0 : 1.0;
+    final leftSign = -rightSign;
+
+    // Right-side pocket (or swapped to left)
     if (design.pocket != 'Không gắn') {
       final isZip = design.pocket == 'Túi khóa kéo';
       final spW = .21 * spScale;
       final spH = .48 * spScale;
       final spD = (isZip ? 0.34 : .23) * spScale;
-      part(w, .51, .02, spW, spH, spD, frontPocketColor);
+      final py = sideY(design.pocketPos);
+      part(rightSign * w, py, .02, spW, spH, spD, frontPocketColor);
       if (isZip) {
         part(
-          w + spW - .01,
-          .51 - spH * .35,
+          rightSign * (w + spW - .01),
+          py - spH * .35,
           .02,
           .02,
           .025,
@@ -295,8 +305,8 @@ class BagPainter extends CustomPainter {
         );
       } else {
         part(
-          w + .02,
-          .51 - spH * .76,
+          rightSign * (w + .02),
+          py - spH * .76,
           .02,
           spW + .01,
           .03,
@@ -304,19 +314,43 @@ class BagPainter extends CustomPainter {
           const Color(0xff2c2f33),
           specularOverride: 0.1,
         );
+        if (design.waterBottle) {
+          // Insulated water bottle standing inside the side bottle pocket
+          part(
+            rightSign * (w + .03),
+            py - spH * 1.05,
+            .02,
+            spW * .66,
+            .34 * spScale,
+            spD * .66,
+            const Color(0xff64b5f6),
+            specularOverride: 0.65,
+          );
+          part(
+            rightSign * (w + .03),
+            py - spH * 1.05 - .34 * spScale,
+            .02,
+            spW * .42,
+            .08 * spScale,
+            spD * .42,
+            const Color(0xff263238),
+            specularOverride: 0.35,
+          );
+        }
       }
     }
 
-    // Left-side pocket / USB port
+    // Left-side pocket / USB port (or swapped to right)
     if (design.leftPocket == 'Túi lưới') {
       final meshColor = Color.lerp(frontPocketColor, Colors.black, 0.25)!;
       final spW = .19 * spScale;
       final spH = .45 * spScale;
       final spD = .24 * spScale;
-      part(-w, .51, .02, spW, spH, spD, meshColor, specularOverride: 0.05);
+      final py = sideY(design.leftPocketPos);
+      part(leftSign * w, py, .02, spW, spH, spD, meshColor, specularOverride: 0.05);
       part(
-        -w - .01,
-        .51 - spH * .76,
+        leftSign * (w + .01),
+        py - spH * .76,
         .02,
         spW + .01,
         .03,
@@ -325,9 +359,10 @@ class BagPainter extends CustomPainter {
         specularOverride: 0.1,
       );
     } else if (design.leftPocket == 'Cổng sạc USB') {
+      final py = sideY(design.leftPocketPos, fallback: .22);
       part(
-        -w - .02,
-        .22,
+        leftSign * (w + .02),
+        py,
         .04,
         .08 * spScale,
         .16 * spScale,
@@ -336,8 +371,8 @@ class BagPainter extends CustomPainter {
         specularOverride: 0.3,
       );
       part(
-        -w - .02 - .07 * spScale,
-        .22,
+        leftSign * (w + .02 + .07 * spScale),
+        py,
         .04,
         .02,
         .08 * spScale,
@@ -347,15 +382,40 @@ class BagPainter extends CustomPainter {
       );
     }
 
-    // Front charm
+    // Front charm with selectable position
     if (design.charm) {
-      part(-.57, .44, .6, .085, .16, .055, const Color(0xffe6a33a));
+      final (cx, cy, cz) = switch (design.charmPos) {
+        'Phải' => (.57, .44, .60),
+        'Đỉnh' => (-.26, -1.12, .22),
+        _ => (-.57, .44, .60),
+      };
+      part(cx, cy, cz, .085, .16, .055, const Color(0xffe6a33a));
     }
 
     faces.sort((a, b) => a.depth.compareTo(b.depth));
     final paint = Paint()..isAntiAlias = false;
     for (final f in faces) {
       canvas.drawPath(f.path, paint..color = f.color);
+    }
+
+    // Translucent waterproof rain cover overlay when enabled
+    if (design.rainCover) {
+      final coverRect = Rect.fromCenter(
+        center: const Offset(0, 0.04),
+        width: w * 2.18,
+        height: 2.55,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(coverRect, const Radius.circular(0.55)),
+        Paint()..color = const Color(0x5580b3c9),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(coverRect, const Radius.circular(0.55)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.04
+          ..color = const Color(0xaa5a8fa6),
+      );
     }
 
     // Render embroidered monogram text on the front leather patch when facing viewer
@@ -365,8 +425,8 @@ class BagPainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: monogram,
-          style: const TextStyle(
-            color: Color(0xff2f2419),
+          style: TextStyle(
+            color: monogramColorByName(design.monogramColor).color,
             fontSize: 12,
             fontWeight: FontWeight.w800,
             letterSpacing: 0.8,
@@ -377,6 +437,28 @@ class BagPainter extends CustomPainter {
       canvas.save();
       canvas.translate(patchPos.x, patchPos.y);
       canvas.scale(0.011 * cs, 0.011);
+      tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+      canvas.restore();
+    }
+
+    // Render front sticker emblem when facing viewer
+    final stickerOpt = stickerByName(design.sticker);
+    if (stickerOpt.symbol.isNotEmpty && cs > 0.25) {
+      final stickerPos = project(-w * .36, .54, fpFrontZ + .02);
+      final tp = TextPainter(
+        text: TextSpan(
+          text: stickerOpt.symbol,
+          style: const TextStyle(
+            color: Color(0xffffd54f),
+            fontSize: 20,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      canvas.save();
+      canvas.translate(stickerPos.x, stickerPos.y);
+      canvas.scale(0.012 * cs, 0.012);
       tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
       canvas.restore();
     }

@@ -24,12 +24,17 @@ class Designer extends StatefulWidget {
   State<Designer> createState() => _DesignerState();
 }
 
+enum _DragTarget { rightPocket, leftPocket, charm }
+
 class _DesignerState extends State<Designer> {
   Design get d => widget.design;
   double angle = -.42;
   double pitch = 0.0;
+  double stageZoom = 1.0;
   String activePartLabel = 'Thân cặp';
   CompatibilityConflict? pendingConflict;
+  _DragTarget? dragTarget;
+  bool dragOutOfBounds = false;
   late final TextEditingController _monogramCtrl;
 
   final undoStack = <Design>[];
@@ -60,12 +65,20 @@ class _DesignerState extends State<Designer> {
     d.zipperLayout = src.zipperLayout;
     d.material = src.material;
     d.pocket = src.pocket;
+    d.pocketPos = src.pocketPos;
     d.leftPocket = src.leftPocket;
+    d.leftPocketPos = src.leftPocketPos;
+    d.swapSides = src.swapSides;
     d.charm = src.charm;
+    d.charmPos = src.charmPos;
+    d.waterBottle = src.waterBottle;
+    d.rainCover = src.rainCover;
     d.reflective = src.reflective;
     d.chestStrap = src.chestStrap;
     d.backZip = src.backZip;
+    d.sticker = src.sticker;
     d.monogram = src.monogram;
+    d.monogramColor = src.monogramColor;
     if (_monogramCtrl.text != d.monogram) {
       _monogramCtrl.text = d.monogram;
     }
@@ -129,6 +142,93 @@ class _DesignerState extends State<Designer> {
     pitch = targetPitch;
   }
 
+  void _startDragMode(_DragTarget target) {
+    setState(() {
+      dragTarget = target;
+      dragOutOfBounds = false;
+      switch (target) {
+        case _DragTarget.rightPocket:
+          activePartLabel = d.swapSides ? 'Hông trái' : 'Hông phải';
+          _focusCamera(d.swapSides ? 1.57 : -1.57);
+        case _DragTarget.leftPocket:
+          activePartLabel = d.swapSides ? 'Hông phải' : 'Hông trái';
+          _focusCamera(d.swapSides ? -1.57 : 1.57);
+        case _DragTarget.charm:
+          activePartLabel = 'Mặt trước';
+          _focusCamera(0);
+      }
+    });
+  }
+
+  List<({String id, Offset normPos})> _validZonesFor(_DragTarget target) {
+    if (target == _DragTarget.charm) {
+      return const [
+        (id: 'Trái', normPos: Offset(0.36, 0.64)),
+        (id: 'Phải', normPos: Offset(0.64, 0.64)),
+        (id: 'Đỉnh', normPos: Offset(0.42, 0.24)),
+      ];
+    }
+    return const [
+      (id: 'Trên', normPos: Offset(0.50, 0.40)),
+      (id: 'Giữa', normPos: Offset(0.50, 0.56)),
+      (id: 'Dưới', normPos: Offset(0.50, 0.72)),
+    ];
+  }
+
+  String _currentZoneFor(_DragTarget target) => switch (target) {
+    _DragTarget.rightPocket => d.pocketPos,
+    _DragTarget.leftPocket => d.leftPocketPos,
+    _DragTarget.charm => d.charmPos,
+  };
+
+  void _applyZone(_DragTarget target, String zoneId) {
+    if (_currentZoneFor(target) == zoneId) return;
+    change(() {
+      switch (target) {
+        case _DragTarget.rightPocket:
+          d.pocketPos = zoneId;
+        case _DragTarget.leftPocket:
+          d.leftPocketPos = zoneId;
+        case _DragTarget.charm:
+          d.charmPos = zoneId;
+      }
+    });
+  }
+
+  void _handleDragOnStage(Offset localPos, Size stageSize) {
+    final target = dragTarget;
+    if (target == null || stageSize.width <= 0 || stageSize.height <= 0) return;
+
+    final nx = localPos.dx / stageSize.width;
+    final ny = localPos.dy / stageSize.height;
+    final zones = _validZonesFor(target);
+
+    // Check if pointer is within the mountable bounding area of the backpack
+    final inBounds = target == _DragTarget.charm
+        ? (nx >= 0.24 && nx <= 0.76 && ny >= 0.14 && ny <= 0.80)
+        : (nx >= 0.30 && nx <= 0.70 && ny >= 0.26 && ny <= 0.84);
+
+    if (!inBounds) {
+      if (!dragOutOfBounds) setState(() => dragOutOfBounds = true);
+      return;
+    }
+
+    if (dragOutOfBounds) setState(() => dragOutOfBounds = false);
+
+    String nearest = zones.first.id;
+    double bestDist = double.infinity;
+    for (final z in zones) {
+      final dx = nx - z.normPos.dx;
+      final dy = ny - z.normPos.dy;
+      final dist = dx * dx + dy * dy;
+      if (dist < bestDist) {
+        bestDist = dist;
+        nearest = z.id;
+      }
+    }
+    _applyZone(target, nearest);
+  }
+
   void change(
     VoidCallback update, {
     String? focusPart,
@@ -151,19 +251,110 @@ class _DesignerState extends State<Designer> {
     widget.onDraft(d);
   }
 
+  Widget _conflictPriceBox(CompatibilityConflict conflict) {
+    final delta = conflict.priceDelta;
+    final sign = delta > 0 ? '+' : '';
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Hiện tại (${conflict.currentOption})'),
+              Text(money(conflict.currentPrice)),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Mới (${conflict.requestedOption})'),
+              Text(money(conflict.requestedPrice)),
+            ],
+          ),
+          const Divider(height: 14),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Chênh lệch',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              Text(
+                '$sign${money(delta)}',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: delta > 0 ? const Color(0xffe65100) : Colors.green,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> pocket(String next) async {
+    if (next == 'Không gắn' &&
+        d.pocket == 'Túi bình nước' &&
+        d.waterBottle) {
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Tháo túi bình nước'),
+          content: const Text(
+            'Bạn đang gắn bình nước trong túi này. Tháo túi sẽ tự động tháo luôn bình nước (-45.000 đ).',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Giữ lại'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Tháo cả hai'),
+            ),
+          ],
+        ),
+      );
+      if (confirm != true || !mounted) return;
+      change(
+        () {
+          d.pocket = 'Không gắn';
+          d.waterBottle = false;
+          pendingConflict = null;
+        },
+        focusPart: 'Hông phải',
+        targetAngle: d.swapSides ? 1.57 : -1.57,
+      );
+      return;
+    }
+
     final conflict = checkPocketConflict(d, next);
     if (conflict != null) {
       setState(() {
         pendingConflict = conflict;
-        activePartLabel = 'Hông phải';
-        _focusCamera(-1.57);
+        activePartLabel = d.swapSides ? 'Hông trái' : 'Hông phải';
+        _focusCamera(d.swapSides ? 1.57 : -1.57);
       });
       final replace = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text(conflict.title),
-          content: Text(conflict.message),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(conflict.message),
+              _conflictPriceBox(conflict),
+            ],
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
@@ -180,10 +371,11 @@ class _DesignerState extends State<Designer> {
       change(
         () {
           d.pocket = next;
+          if (next != 'Túi bình nước') d.waterBottle = false;
           pendingConflict = null;
         },
-        focusPart: 'Hông phải',
-        targetAngle: -1.57,
+        focusPart: d.swapSides ? 'Hông trái' : 'Hông phải',
+        targetAngle: d.swapSides ? 1.57 : -1.57,
       );
       return;
     }
@@ -191,10 +383,142 @@ class _DesignerState extends State<Designer> {
     change(
       () {
         d.pocket = next;
+        if (next != 'Túi bình nước') d.waterBottle = false;
         pendingConflict = null;
       },
-      focusPart: 'Hông phải',
-      targetAngle: -1.57,
+      focusPart: d.swapSides ? 'Hông trái' : 'Hông phải',
+      targetAngle: d.swapSides ? 1.57 : -1.57,
+    );
+  }
+
+  Future<void> _toggleWaterBottle(bool enabled) async {
+    if (enabled && d.pocket != 'Túi bình nước') {
+      final addBoth = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Cần có Túi bình nước'),
+          content: const Text(
+            'Bình nước cần gắn vào Túi bình nước bên hông. Bạn có muốn tự động gắn thêm Túi bình nước (+40.000 đ) cùng Bình nước (+45.000 đ) không?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Hủy'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Gắn cả túi & bình'),
+            ),
+          ],
+        ),
+      );
+      if (addBoth != true || !mounted) return;
+      change(
+        () {
+          d.pocket = 'Túi bình nước';
+          d.waterBottle = true;
+          pendingConflict = null;
+        },
+        focusPart: d.swapSides ? 'Hông trái' : 'Hông phải',
+        targetAngle: d.swapSides ? 1.57 : -1.57,
+      );
+      return;
+    }
+    change(
+      () => d.waterBottle = enabled,
+      focusPart: d.swapSides ? 'Hông trái' : 'Hông phải',
+      targetAngle: d.swapSides ? 1.57 : -1.57,
+    );
+  }
+
+  void _selectBodyColor(String colorName) {
+    final hadRainCover = d.rainCover;
+    change(
+      () {
+        d.color = colorName;
+        if (hadRainCover) d.rainCover = false;
+      },
+      focusPart: 'Thân cặp',
+      targetAngle: -.42,
+    );
+    if (hadRainCover && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Đã tạm ẩn áo trùm mưa để bạn xem rõ màu thân mới.'),
+        ),
+      );
+    }
+  }
+
+  void _randomizeColors() {
+    final rng = math.Random();
+    final product = d.product;
+    change(() {
+      d.color = product
+          .supportedColors[rng.nextInt(product.supportedColors.length)]
+          .name;
+      d.accentColor =
+          defaultAccentColors[rng.nextInt(defaultAccentColors.length)].name;
+      d.strapColor =
+          defaultStrapColors[rng.nextInt(defaultStrapColors.length)].name;
+      d.zipper = defaultZippers[rng.nextInt(defaultZippers.length)].name;
+      if (d.rainCover) d.rainCover = false;
+    }, focusPart: 'Thân cặp', targetAngle: -.42);
+  }
+
+  void _resetToDefault() {
+    change(() {
+      _applySnapshot(Design(d.model));
+      pendingConflict = null;
+      dragTarget = null;
+      stageZoom = 1.0;
+    }, focusPart: 'Thân cặp', targetAngle: -.42);
+  }
+
+  void _showPriceDetailsSheet(PriceBreakdown breakdown) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          children: [
+            Text(
+              'Chi tiết báo giá · ${d.model}',
+              style: Theme.of(
+                ctx,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 8),
+            for (final line in breakdown.allLines)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  line.slotLabel == null
+                      ? line.label
+                      : '${line.label} (${line.slotLabel})',
+                ),
+                trailing: Text(money(line.amount)),
+              ),
+            const Divider(),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'Tổng cộng',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              trailing: Text(
+                money(breakdown.totalPrice),
+                style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -210,7 +534,14 @@ class _DesignerState extends State<Designer> {
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text(conflict.title),
-          content: Text(conflict.message),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(conflict.message),
+              _conflictPriceBox(conflict),
+            ],
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
@@ -347,6 +678,8 @@ class _DesignerState extends State<Designer> {
     final selectedLeftPocket = product.leftPocketByName(d.leftPocket);
     final selectedMaterial = materialByName(d.material);
     final charmAccessory = product.accessoryById('charm');
+    final waterBottleAccessory = product.accessoryById('waterBottle');
+    final rainCoverAccessory = product.accessoryById('rainCover');
     final reflectiveAccessory = product.accessoryById('reflective');
     final chestStrapAccessory = product.accessoryById('chestStrap');
     final backZipAccessory = product.accessoryById('backZip');
@@ -365,11 +698,15 @@ class _DesignerState extends State<Designer> {
           children: [
             Text(
               'Thiết kế ${d.model}',
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
             Text(
-              '${product.tagline} · Size ${d.size} (${d.liters} lít) · ${d.material}',
+              '${product.tagline} · Size ${d.size} (${d.liters}L)',
               style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),
@@ -401,23 +738,44 @@ class _DesignerState extends State<Designer> {
           child: Row(
             children: [
               Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Tổng cộng',
-                      style: Theme.of(context).textTheme.labelMedium,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => _showPriceDetailsSheet(breakdown),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              'Tổng cộng',
+                              style: Theme.of(context).textTheme.labelMedium,
+                            ),
+                            Text(
+                              'Chi tiết ▲',
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    color: scheme.primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            ),
+                          ],
+                        ),
+                        Text(
+                          money(breakdown.totalPrice),
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                      ],
                     ),
-                    Text(
-                      money(breakdown.totalPrice),
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               FilledButton.icon(
                 onPressed: save,
                 icon: const Icon(Icons.bookmark_outline),
@@ -453,92 +811,205 @@ class _DesignerState extends State<Designer> {
                   ),
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onPanUpdate: (e) => setState(() {
-                          angle += e.delta.dx * .018;
-                          pitch = (pitch + e.delta.dy * .01).clamp(-0.55, 0.55);
-                        }),
-                        child: BagPreview(d, angle, pitch: pitch),
-                      ),
-                    ),
-                    Positioned(
-                      top: 12,
-                      left: 12,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.92),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
+                child: LayoutBuilder(
+                  builder: (context, stageBox) {
+                    final stageSize = Size(
+                      stageBox.maxWidth,
+                      stageBox.maxHeight,
+                    );
+                    final activeDrag = dragTarget;
+                    final zones = activeDrag == null
+                        ? const <({String id, Offset normPos})>[]
+                        : _validZonesFor(activeDrag);
+                    final selectedZone = activeDrag == null
+                        ? ''
+                        : _currentZoneFor(activeDrag);
+
+                    return Stack(
+                      children: [
+                        Positioned.fill(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onPanDown: activeDrag == null
+                                ? null
+                                : (e) => _handleDragOnStage(
+                                    e.localPosition,
+                                    stageSize,
+                                  ),
+                            onPanUpdate: (e) {
+                              if (activeDrag != null) {
+                                _handleDragOnStage(e.localPosition, stageSize);
+                              } else {
+                                setState(() {
+                                  angle += e.delta.dx * .018;
+                                  pitch = (pitch + e.delta.dy * .01).clamp(
+                                    -0.55,
+                                    0.55,
+                                  );
+                                });
+                              }
+                            },
+                            onPanEnd: activeDrag == null
+                                ? null
+                                : (_) {
+                                    if (dragOutOfBounds) {
+                                      setState(() => dragOutOfBounds = false);
+                                    }
+                                  },
+                            child: Transform.scale(
+                              scale: stageZoom,
+                              child: BagPreview(d, angle, pitch: pitch),
+                            ),
                           ),
+                        ),
+                        if (activeDrag != null)
+                          for (final z in zones)
+                            Positioned(
+                              left: z.normPos.dx * stageSize.width - 34,
+                              top: z.normPos.dy * stageSize.height - 18,
+                              child: IgnorePointer(
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 140),
+                                  width: 68,
+                                  height: 36,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: selectedZone == z.id
+                                        ? scheme.primary.withValues(alpha: 0.88)
+                                        : Colors.white.withValues(alpha: 0.78),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: selectedZone == z.id
+                                          ? Colors.white
+                                          : scheme.primary,
+                                      width: 2,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    z.id,
+                                    style: TextStyle(
+                                      color: selectedZone == z.id
+                                          ? Colors.white
+                                          : scheme.primary,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        Positioned(
+                          top: 12,
+                          left: 12,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.92),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.label_important_outline_rounded,
+                                    size: 15,
+                                    color: scheme.primary,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    _activePartDetail,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelMedium
+                                        ?.copyWith(fontWeight: FontWeight.w600),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: 12,
+                          right: 12,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.58),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              child: Text(
+                                _viewAngleLabel,
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(color: Colors.white),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          bottom: 10,
+                          left: 12,
+                          right: 12,
                           child: Row(
-                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Icon(
-                                Icons.label_important_outline_rounded,
-                                size: 15,
-                                color: scheme.primary,
+                              Flexible(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: dragOutOfBounds
+                                        ? const Color(0xdde65100)
+                                        : activeDrag != null
+                                        ? scheme.primary.withValues(alpha: 0.9)
+                                        : Colors.black.withValues(alpha: 0.38),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 5,
+                                    ),
+                                    child: Text(
+                                      dragOutOfBounds
+                                          ? 'Ngoài vùng gắn cho phép — kéo vào các ô sáng'
+                                          : activeDrag != null
+                                          ? 'Đang kéo vị trí · Thả vào ô hợp lệ'
+                                          : 'Kéo ngang / dọc để xoay 3D',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ),
                               ),
-                              const SizedBox(width: 6),
-                              Text(
-                                _activePartDetail,
-                                style: Theme.of(context).textTheme.labelMedium
-                                    ?.copyWith(fontWeight: FontWeight.w600),
-                              ),
+                              if (activeDrag != null) ...[
+                                const SizedBox(width: 8),
+                                FilledButton.tonal(
+                                  style: FilledButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                  onPressed: () => setState(() {
+                                    dragTarget = null;
+                                    dragOutOfBounds = false;
+                                  }),
+                                  child: const Text('Xong'),
+                                ),
+                              ],
                             ],
                           ),
                         ),
-                      ),
-                    ),
-                    Positioned(
-                      top: 12,
-                      right: 12,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.58),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          child: Text(
-                            _viewAngleLabel,
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(color: Colors.white),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      bottom: 10,
-                      left: 12,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.38),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 4,
-                          ),
-                          child: Text(
-                            'Kéo ngang / dọc để xoay 3D',
-                            style: TextStyle(color: Colors.white, fontSize: 11),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                      ],
+                    );
+                  },
                 ),
               ),
               Padding(
@@ -548,6 +1019,30 @@ class _DesignerState extends State<Designer> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   spacing: 2,
                   children: [
+                    IconButton(
+                      tooltip: 'Thu nhỏ 3D',
+                      icon: const Icon(Icons.zoom_out, size: 20),
+                      onPressed: stageZoom <= 0.8
+                          ? null
+                          : () => setState(
+                              () => stageZoom = (stageZoom - 0.15).clamp(
+                                0.8,
+                                1.45,
+                              ),
+                            ),
+                    ),
+                    IconButton(
+                      tooltip: 'Phóng to 3D',
+                      icon: const Icon(Icons.zoom_in, size: 20),
+                      onPressed: stageZoom >= 1.45
+                          ? null
+                          : () => setState(
+                              () => stageZoom = (stageZoom + 0.15).clamp(
+                                0.8,
+                                1.45,
+                              ),
+                            ),
+                    ),
                     IconButton(
                       tooltip: 'Xem toàn màn hình',
                       icon: const Icon(Icons.fullscreen),
@@ -681,6 +1176,7 @@ class _DesignerState extends State<Designer> {
                       ),
                       const SizedBox(height: 6),
                       Text(pendingConflict!.message),
+                      _conflictPriceBox(pendingConflict!),
                       const SizedBox(height: 10),
                       Wrap(
                         spacing: 8,
@@ -733,26 +1229,39 @@ class _DesignerState extends State<Designer> {
               ),
             _sectionCard(
               title: 'Màu thân cặp',
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (final c in product.supportedColors)
-                    ChoiceChip(
-                      avatar: CircleAvatar(backgroundColor: c.color),
-                      label: Text(c.name),
-                      selected: d.color == c.name,
-                      onSelected: (_) => change(
-                        () => d.color = c.name,
-                        focusPart: 'Thân cặp',
-                        targetAngle: -.42,
-                      ),
-                    ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final c in product.supportedColors)
+                        ChoiceChip(
+                          avatar: CircleAvatar(backgroundColor: c.color),
+                          label: Text(c.name),
+                          selected: d.color == c.name,
+                          onSelected: (_) => _selectBodyColor(c.name),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ActionChip(
+                    avatar: const Icon(Icons.shuffle_rounded, size: 16),
+                    label: const Text('Phối màu ngẫu nhiên'),
+                    onPressed: _randomizeColors,
+                  ),
+                  const SizedBox(height: 4),
+                  ActionChip(
+                    avatar: const Icon(Icons.restart_alt, size: 16),
+                    label: const Text('Khôi phục mặc định'),
+                    onPressed: _resetToDefault,
+                  ),
                 ],
               ),
             ),
             _sectionCard(
-              title: 'Túi hông phải',
+              title: d.swapSides ? 'Túi hông trái (đã đổi bên)' : 'Túi hông phải',
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -777,11 +1286,59 @@ class _DesignerState extends State<Designer> {
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
+                  if (d.pocket != 'Không gắn') ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          'Vị trí:',
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                        for (final pos in const ['Trên', 'Giữa', 'Dưới'])
+                          ChoiceChip(
+                            label: Text(pos),
+                            selected: d.pocketPos == pos,
+                            onSelected: (_) => change(
+                              () => d.pocketPos = pos,
+                              focusPart: d.swapSides ? 'Hông trái' : 'Hông phải',
+                              targetAngle: d.swapSides ? 1.57 : -1.57,
+                            ),
+                          ),
+                        ActionChip(
+                          avatar: const Icon(Icons.open_with, size: 16),
+                          label: Text(
+                            dragTarget == _DragTarget.rightPocket
+                                ? 'Đang kéo vị trí'
+                                : 'Kéo trên 3D',
+                          ),
+                          onPressed: () =>
+                              _startDragMode(_DragTarget.rightPocket),
+                        ),
+                        ActionChip(
+                          avatar: const Icon(Icons.swap_horiz, size: 16),
+                          label: Text(
+                            d.swapSides ? 'Về hông phải' : 'Đổi sang hông trái',
+                          ),
+                          onPressed: () => change(
+                            () => d.swapSides = !d.swapSides,
+                            focusPart: d.swapSides ? 'Hông phải' : 'Hông trái',
+                            targetAngle: d.swapSides ? -1.57 : 1.57,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
             _sectionCard(
-              title: 'Túi & cổng hông trái',
+              title: d.swapSides
+                  ? 'Túi & cổng hông phải (đã đổi bên)'
+                  : 'Túi & cổng hông trái',
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -806,6 +1363,52 @@ class _DesignerState extends State<Designer> {
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
+                  if (d.leftPocket != 'Không gắn') ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          'Vị trí:',
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                        for (final pos in const ['Trên', 'Giữa', 'Dưới'])
+                          ChoiceChip(
+                            label: Text(pos),
+                            selected: d.leftPocketPos == pos,
+                            onSelected: (_) => change(
+                              () => d.leftPocketPos = pos,
+                              focusPart: d.swapSides ? 'Hông phải' : 'Hông trái',
+                              targetAngle: d.swapSides ? -1.57 : 1.57,
+                            ),
+                          ),
+                        ActionChip(
+                          avatar: const Icon(Icons.open_with, size: 16),
+                          label: Text(
+                            dragTarget == _DragTarget.leftPocket
+                                ? 'Đang kéo vị trí'
+                                : 'Kéo trên 3D',
+                          ),
+                          onPressed: () =>
+                              _startDragMode(_DragTarget.leftPocket),
+                        ),
+                        ActionChip(
+                          avatar: const Icon(Icons.swap_horiz, size: 16),
+                          label: Text(
+                            d.swapSides ? 'Về hông trái' : 'Đổi sang hông phải',
+                          ),
+                          onPressed: () => change(
+                            () => d.swapSides = !d.swapSides,
+                            focusPart: d.swapSides ? 'Hông trái' : 'Hông phải',
+                            targetAngle: d.swapSides ? 1.57 : -1.57,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -1165,7 +1768,93 @@ class _DesignerState extends State<Designer> {
                       targetAngle: 0,
                     ),
                   ),
-                  if (charmAccessory != null)
+                  if (d.monogram.trim().isNotEmpty) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            'Màu chữ:',
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(color: scheme.onSurfaceVariant),
+                          ),
+                          for (final mc in defaultMonogramColors)
+                            ChoiceChip(
+                              avatar: CircleAvatar(backgroundColor: mc.color),
+                              label: Text(mc.name),
+                              selected: d.monogramColor == mc.name,
+                              onSelected: (_) => change(
+                                () => d.monogramColor = mc.name,
+                                focusPart: 'Thêu tên',
+                                targetAngle: 0,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  Text(
+                    'Sticker trang trí mặt trước (+20.000 đ)',
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final st in defaultStickers)
+                        ChoiceChip(
+                          label: Text(
+                            st.symbol.isEmpty
+                                ? st.name
+                                : '${st.symbol} ${st.name}',
+                          ),
+                          selected: d.sticker == st.name,
+                          onSelected: (_) => change(
+                            () => d.sticker = st.name,
+                            focusPart: 'Mặt trước',
+                            targetAngle: 0,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  if (waterBottleAccessory != null)
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        '${waterBottleAccessory.name} (${waterBottleAccessory.slot.label})',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        '${waterBottleAccessory.description} · +${money(waterBottleAccessory.surcharge)}',
+                      ),
+                      value: d.waterBottle,
+                      onChanged: (v) => _toggleWaterBottle(v!),
+                    ),
+                  if (rainCoverAccessory != null)
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        '${rainCoverAccessory.name} (Toàn thân)',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        '${rainCoverAccessory.description} · +${money(rainCoverAccessory.surcharge)}',
+                      ),
+                      value: d.rainCover,
+                      onChanged: (v) => change(
+                        () => d.rainCover = v!,
+                        focusPart: 'Thân cặp',
+                        targetAngle: -.42,
+                      ),
+                    ),
+                  if (charmAccessory != null) ...[
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(
@@ -1182,6 +1871,43 @@ class _DesignerState extends State<Designer> {
                         targetAngle: 0,
                       ),
                     ),
+                    if (d.charm)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              'Vị trí móc khóa:',
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(color: scheme.onSurfaceVariant),
+                            ),
+                            for (final pos in const ['Trái', 'Phải', 'Đỉnh'])
+                              ChoiceChip(
+                                label: Text(pos),
+                                selected: d.charmPos == pos,
+                                onSelected: (_) => change(
+                                  () => d.charmPos = pos,
+                                  focusPart: 'Mặt trước',
+                                  targetAngle: 0,
+                                ),
+                              ),
+                            ActionChip(
+                              avatar: const Icon(Icons.open_with, size: 16),
+                              label: Text(
+                                dragTarget == _DragTarget.charm
+                                    ? 'Đang kéo vị trí'
+                                    : 'Kéo trên 3D',
+                              ),
+                              onPressed: () =>
+                                  _startDragMode(_DragTarget.charm),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
                   if (reflectiveAccessory != null)
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,

@@ -169,12 +169,20 @@ class _CatalogPageState extends State<CatalogPage> {
           zipperLayout: design.zipperLayout,
           material: design.material,
           pocket: design.pocket,
+          pocketPos: design.pocketPos,
           leftPocket: design.leftPocket,
+          leftPocketPos: design.leftPocketPos,
+          swapSides: design.swapSides,
           charm: design.charm,
+          charmPos: design.charmPos,
+          waterBottle: design.waterBottle,
+          rainCover: design.rainCover,
           reflective: design.reflective,
           chestStrap: design.chestStrap,
           backZip: design.backZip,
+          sticker: design.sticker,
           monogram: design.monogram,
+          monogramColor: design.monogramColor,
         );
         setState(() {
           editing = switched;
