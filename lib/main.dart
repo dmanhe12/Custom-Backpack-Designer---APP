@@ -7,13 +7,47 @@ void main() => runApp(const MyApp());
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    debugShowCheckedModeBanner: false,
-    title: 'Custom Backpack Designer',
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff22624e)),
-      scaffoldBackgroundColor: const Color(0xfffaf9f5),
-    ),
-    home: const CatalogPage(),
-  );
+  Widget build(BuildContext context) {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: const Color(0xff1b4d3e),
+      surface: const Color(0xfff7f5f0),
+    );
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'PackCraft · Cửa hàng Balo Thiết Kế',
+      theme: ThemeData(
+        useMaterial3: true,
+        colorScheme: scheme,
+        scaffoldBackgroundColor: const Color(0xfff7f5f0),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xfff7f5f0),
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          centerTitle: false,
+        ),
+        cardTheme: CardThemeData(
+          color: Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.7)),
+          ),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+        ),
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: Colors.white,
+          indicatorColor: scheme.primaryContainer,
+          elevation: 3,
+        ),
+      ),
+      home: const CatalogPage(),
+    );
+  }
 }
