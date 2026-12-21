@@ -4,7 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('Danh mục sản phẩm (Catalog Data)', () {
     test('Có đủ hai mẫu Campus và Laptop với thông tin giá gốc, dung tích, vị trí gắn', () {
-      expect(catalogProducts.length, 2);
+      expect(catalogProducts.map((p) => p.id).toSet(), {
+        'Campus',
+        'Laptop',
+        'Mini',
+        'Metro',
+        'Trail',
+        'Rolltop',
+      });
 
       final campus = productById('Campus');
       expect(campus.liters, 18);
@@ -115,4 +122,3 @@ void main() {
     });
   });
 }
-

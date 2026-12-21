@@ -92,16 +92,41 @@ class BagPainter extends CustomPainter {
 
     final body = colors[design.color]!,
         dark = Color.lerp(body, Colors.black, .35)!;
-    final w = design.laptop ? 0.85 : .91;
+    final (w, height, roundness) = switch (design.model) {
+      'Mini' => (.78, .95, .8),
+      'Trail' => (.76, 1.29, .58),
+      'Metro' => (.98, 1.08, .34),
+      'Rolltop' => (.88, 1.17, .48),
+      'Laptop' => (.85, 1.23, .4),
+      _ => (.91, 1.23, .72),
+    };
+    // Scale all attachments with the body, including the handle and side pocket.
+    canvas.scale(1.0, height / 1.23);
     for (final side in [-1, 1]) {
       part(side * .4, .04, -.53, .13, 1.02, .14, dark);
       part(side * .19, -1.23, 0, .065, .17, .07, dark);
     }
     part(0, -1.38, 0, .23, .065, .07, dark);
-    part(0, 0, 0, w, 1.23, .48, body, power: design.laptop ? 0.40 : .72);
+    part(0, 0, 0, w, 1.23, .48, body, power: roundness);
     part(0, .49, .42, w * .72, .44, .18, dark);
     part(0, .31, .59, w * .58, .023, .018, const Color(0xffc6b998));
     part(.01, -.45, .48, .21, .09, .035, const Color(0xffd2b994));
+    const webbing = Color(0xff423c35);
+    if (design.model == 'Metro') {
+      part(0, -.44, .47, w * .98, .57, .10, body, power: .34);
+      for (final x in [-.52, .52]) {
+        part(x, -.03, .57, .06, .32, .04, webbing);
+      }
+    } else if (design.model == 'Rolltop') {
+      part(0, -1.08, 0, 1, .22, .54, dark);
+      part(0, -.73, .47, .075, .42, .05, webbing);
+    } else if (design.model == 'Trail') {
+      for (final y in [-.48, .38]) {
+        part(0, y, .12, w * 1.03, .064, .48, webbing, power: .45);
+      }
+    } else if (design.model == 'Mini') {
+      part(0, .3, .53, .58, .24, .12, body);
+    }
     if (design.pocket != 'Không gắn') {
       part(
         w,
@@ -124,5 +149,10 @@ class BagPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(BagPainter old) => true;
+  bool shouldRepaint(BagPainter old) =>
+      angle != old.angle ||
+      design.model != old.design.model ||
+      design.color != old.design.color ||
+      design.pocket != old.design.pocket ||
+      design.charm != old.design.charm;
 }

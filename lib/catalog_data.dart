@@ -84,6 +84,7 @@ class BackpackProduct {
     required this.id,
     required this.name,
     required this.tagline,
+    required this.category,
     required this.description,
     required this.liters,
     required this.basePrice,
@@ -97,6 +98,7 @@ class BackpackProduct {
   final String id;
   final String name;
   final String tagline;
+  final String category;
   final String description;
   final int liters;
   final int basePrice;
@@ -127,6 +129,7 @@ class BackpackProduct {
     'id': id,
     'name': name,
     'tagline': tagline,
+    'category': category,
     'description': description,
     'liters': liters,
     'basePrice': basePrice,
@@ -180,10 +183,10 @@ const List<AccessoryOption> defaultAccessories = [
 const List<BackpackProduct> catalogProducts = [
   BackpackProduct(
     id: 'Campus',
+    category: 'Đi học',
     name: 'Campus',
     tagline: 'Balo đi học dáng bo tròn',
-    description:
-        'Dáng bo tròn năng động, có ngăn trước rộng, dễ quan sát khi phối màu thân.',
+    description: 'Dáng bo tròn năng động, có ngăn trước rộng, dễ quan sát khi phối màu thân.',
     liters: 18,
     basePrice: 390000,
     defaultColor: 'Rêu',
@@ -194,14 +197,70 @@ const List<BackpackProduct> catalogProducts = [
   ),
   BackpackProduct(
     id: 'Laptop',
+    category: 'Công sở',
     name: 'Laptop',
     tagline: 'Balo laptop dáng đứng chữ nhật',
-    description:
-        'Thân cao vuông vức, ngăn chứa rộng rãi cho laptop và tài liệu, gắn túi hông gọn gàng.',
+    description: 'Thân cao vuông vức, ngăn chứa rộng rãi cho laptop và tài liệu, gắn túi hông gọn gàng.',
     liters: 24,
     basePrice: 490000,
     defaultColor: 'Navy',
     previewBgColor: Color(0xffdfe5ec),
+    supportedColors: defaultColors,
+    supportedPockets: defaultPockets,
+    supportedAccessories: defaultAccessories,
+  ),
+  BackpackProduct(
+    id: 'Mini',
+    name: 'Mini',
+    category: 'Đi học',
+    tagline: 'Balo mini dáng thấp',
+    description: 'Thân gọn cho buổi học ngắn và những chuyến đi quanh phố.',
+    liters: 12,
+    basePrice: 310000,
+    defaultColor: 'Gạch',
+    previewBgColor: Color(0xfff4ddd5),
+    supportedColors: defaultColors,
+    supportedPockets: defaultPockets,
+    supportedAccessories: defaultAccessories,
+  ),
+  BackpackProduct(
+    id: 'Metro',
+    name: 'Metro',
+    category: 'Công sở',
+    tagline: 'Balo nắp gập hai khóa',
+    description: 'Nắp phủ rộng và hai đai dọc tạo phom cặp tài liệu.',
+    liters: 20,
+    basePrice: 540000,
+    defaultColor: 'Cát',
+    previewBgColor: Color(0xffefe3ce),
+    supportedColors: defaultColors,
+    supportedPockets: defaultPockets,
+    supportedAccessories: defaultAccessories,
+  ),
+  BackpackProduct(
+    id: 'Trail',
+    name: 'Trail',
+    category: 'Dã ngoại',
+    tagline: 'Balo đường dài',
+    description: 'Thân cao với hai đai ngang ôm sát ngăn chính.',
+    liters: 30,
+    basePrice: 690000,
+    defaultColor: 'Rêu',
+    previewBgColor: Color(0xffdce5d2),
+    supportedColors: defaultColors,
+    supportedPockets: defaultPockets,
+    supportedAccessories: defaultAccessories,
+  ),
+  BackpackProduct(
+    id: 'Rolltop',
+    name: 'Rolltop',
+    category: 'Dã ngoại',
+    tagline: 'Balo miệng cuộn',
+    description: 'Miệng cuộn ngang và đai giữa cho chuyến đi cuối tuần.',
+    liters: 26,
+    basePrice: 620000,
+    defaultColor: 'Gạch',
+    previewBgColor: Color(0xfff2dfd0),
     supportedColors: defaultColors,
     supportedPockets: defaultPockets,
     supportedAccessories: defaultAccessories,
@@ -212,4 +271,3 @@ BackpackProduct productById(String modelId) => catalogProducts.firstWhere(
   (p) => p.id == modelId,
   orElse: () => catalogProducts.first,
 );
-
