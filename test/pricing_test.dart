@@ -16,7 +16,7 @@ void main() {
       final campus = productById('Campus');
       expect(campus.liters, 18);
       expect(campus.basePrice, 390000);
-      expect(campus.supportedColors.length, 4);
+      expect(campus.supportedColors.length, 8);
       expect(campus.pocketByName('Túi bình nước').slot, AttachSlot.rightSide);
       expect(campus.pocketByName('Túi khóa kéo').slot, AttachSlot.rightSide);
       expect(campus.accessoryById('charm')?.slot, AttachSlot.frontLower);
@@ -119,6 +119,55 @@ void main() {
         cmp.diffs.map((d) => d.label),
         containsAll(['Túi bình nước', 'Túi khóa kéo', 'Móc khóa']),
       );
+    });
+
+    test('Tính đúng phụ thu phối màu từng phần, chất liệu, hông trái và thêu tên', () {
+      final design = Design(
+        'Campus',
+        color: 'Đen',
+        accentColor: 'Kem', // +20k
+        strapColor: 'Nâu da', // +25k
+        zipper: 'Bạc', // +15k
+        material: 'Da PU', // +90k
+        leftPocket: 'Cổng sạc USB', // +75k
+        reflective: true, // +30k
+        chestStrap: true, // +35k
+        monogram: 'manh', // +30k
+      );
+
+      final price = calculatePrice(design);
+      // 390k + 20k + 25k + 15k + 90k + 75k + 30k + 35k + 30k = 710k
+      expect(price.totalPrice, 710000);
+      expect(price.asMap['Thêu tên "MANH"'], 30000);
+      expect(price.asMap['Chất liệu Da PU'], 90000);
+      expect(price.asMap['Cổng sạc USB'], 75000);
+    });
+
+    test('Thay đổi kích thước S / M / L cập nhật đúng dung tích và giá', () {
+      final small = Design('Campus', size: 'S');
+      expect(small.liters, 15);
+      expect(calculatePrice(small).totalPrice, 360000);
+
+      final medium = Design('Campus', size: 'M');
+      expect(medium.liters, 18);
+      expect(calculatePrice(medium).totalPrice, 390000);
+
+      final large = Design('Campus', size: 'L');
+      expect(large.liters, 23);
+      expect(calculatePrice(large).totalPrice, 450000);
+    });
+
+    test('Chỉnh tỉ lệ kích thước mượt và thêm nhiều vị trí khóa kéo', () {
+      final custom = Design(
+        'Campus',
+        size: 'Tùy chỉnh',
+        sizeScale: 1.10,
+        zipperLayout: 'Đa ngăn',
+        backZip: true,
+      );
+      expect(custom.liters, 20);
+      // 390k + 30k (size +10%) + 65k (Đa ngăn) + 35k (Khóa ẩn lưng) = 520k
+      expect(calculatePrice(custom).totalPrice, 520000);
     });
   });
 }

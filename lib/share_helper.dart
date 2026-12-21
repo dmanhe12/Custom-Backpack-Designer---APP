@@ -12,10 +12,14 @@ String formatDesignSummary(Design design) {
 
   final buffer = StringBuffer()
     ..writeln('🎒 $title')
-    ..writeln('Mẫu cặp: ${design.model} (${design.liters} lít)')
-    ..writeln('Màu thân: ${design.color}')
+    ..writeln('Mẫu cặp: ${design.model} (${design.liters} lít) · Size ${design.size}')
+    ..writeln('Chất liệu: ${design.material}')
+    ..writeln(
+      'Màu sắc: Thân ${design.color} · Ngăn trước ${design.accentColor} · Quai ${design.strapColor} · Khóa ${design.zipper} (${design.zipperLayout})',
+    )
     ..writeln('Túi hông phải: ${design.pocket}')
-    ..writeln('Phụ kiện mặt trước: ${design.accessorySummary}')
+    ..writeln('Hông trái: ${design.leftPocket}')
+    ..writeln('Phụ kiện & Cá nhân hóa: ${design.accessorySummary}')
     ..writeln('--- Chi tiết giá ---');
 
   for (final line in breakdown.allLines) {
@@ -36,10 +40,10 @@ String formatComparisonSummary(Design a, Design b) {
   final buffer = StringBuffer()
     ..writeln('⚖️ So sánh thiết kế balo')
     ..writeln(
-      '1) $nameA — ${a.model} (${a.liters} lít) | Màu: ${a.color} | Túi: ${a.pocket} | Phụ kiện: ${a.accessorySummary} | Tổng: ${money(cmp.breakdownA.totalPrice)}',
+      '1) $nameA — ${a.model} (${a.liters} lít, ${a.material}) | Màu: ${a.color} | Hông phải: ${a.pocket} | Hông trái: ${a.leftPocket} | Phụ kiện: ${a.accessorySummary} | Tổng: ${money(cmp.breakdownA.totalPrice)}',
     )
     ..writeln(
-      '2) $nameB — ${b.model} (${b.liters} lít) | Màu: ${b.color} | Túi: ${b.pocket} | Phụ kiện: ${b.accessorySummary} | Tổng: ${money(cmp.breakdownB.totalPrice)}',
+      '2) $nameB — ${b.model} (${b.liters} lít, ${b.material}) | Màu: ${b.color} | Hông phải: ${b.pocket} | Hông trái: ${b.leftPocket} | Phụ kiện: ${b.accessorySummary} | Tổng: ${money(cmp.breakdownB.totalPrice)}',
     )
     ..writeln('Chênh lệch: ${money(cmp.absoluteDiff)}');
 
@@ -70,4 +74,3 @@ Future<bool> shareTextWithFallback({
     return false;
   }
 }
-

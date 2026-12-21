@@ -38,7 +38,7 @@ class StorageService {
         final dbPath = p.join(await getDatabasesPath(), _dbName);
         _db = await openDatabase(
           dbPath,
-          version: 1,
+          version: 2,
           onCreate: (db, version) async {
             await db.execute('''
               CREATE TABLE catalog (
@@ -57,6 +57,7 @@ class StorageService {
                 color TEXT NOT NULL,
                 pocket TEXT NOT NULL,
                 charm INTEGER NOT NULL,
+                extra_json TEXT NOT NULL DEFAULT '{}',
                 updated_at INTEGER NOT NULL
               )
             ''');
@@ -68,9 +69,20 @@ class StorageService {
                 color TEXT NOT NULL,
                 pocket TEXT NOT NULL,
                 charm INTEGER NOT NULL,
+                extra_json TEXT NOT NULL DEFAULT '{}',
                 updated_at INTEGER NOT NULL
               )
             ''');
+          },
+          onUpgrade: (db, oldVersion, newVersion) async {
+            if (oldVersion < 2) {
+              await db.execute(
+                "ALTER TABLE saved_designs ADD COLUMN extra_json TEXT NOT NULL DEFAULT '{}'",
+              );
+              await db.execute(
+                "ALTER TABLE draft_design ADD COLUMN extra_json TEXT NOT NULL DEFAULT '{}'",
+              );
+            }
           },
         );
         _useSqlite = true;
@@ -100,6 +112,52 @@ class StorageService {
     await batch.commit(noResult: true);
   }
 
+  Design _designFromRow(Map<String, Object?> row, {bool isDraft = false}) {
+    final extraRaw = (row['extra_json'] as String?) ?? '{}';
+    final extra = jsonDecode(extraRaw) as Map<String, dynamic>;
+    return Design(
+      row['model'] as String,
+      id: isDraft ? '' : (row['id'] as String),
+      name: row['name'] as String,
+      color: row['color'] as String,
+      pocket: row['pocket'] as String,
+      charm: (row['charm'] as int) == 1,
+      size: (extra['size'] as String?) ?? 'M',
+      sizeScale: (extra['sizeScale'] as num?)?.toDouble(),
+      frontPocketScale: (extra['frontPocketScale'] as num?)?.toDouble() ?? 1.0,
+      sidePocketScale: (extra['sidePocketScale'] as num?)?.toDouble() ?? 1.0,
+      strapWidthScale: (extra['strapWidthScale'] as num?)?.toDouble() ?? 1.0,
+      accentColor: (extra['accentColor'] as String?) ?? 'Đồng bộ',
+      strapColor: (extra['strapColor'] as String?) ?? 'Đồng bộ',
+      zipper: (extra['zipper'] as String?) ?? 'Vàng đồng',
+      zipperLayout: (extra['zipperLayout'] as String?) ?? 'Cơ bản',
+      material: (extra['material'] as String?) ?? 'Canvas',
+      leftPocket: (extra['leftPocket'] as String?) ?? 'Không gắn',
+      reflective: (extra['reflective'] as bool?) ?? false,
+      chestStrap: (extra['chestStrap'] as bool?) ?? false,
+      backZip: (extra['backZip'] as bool?) ?? false,
+      monogram: (extra['monogram'] as String?) ?? '',
+    );
+  }
+
+  String _extraJson(Design d) => jsonEncode({
+    'size': d.size,
+    'sizeScale': d.sizeScale,
+    'frontPocketScale': d.frontPocketScale,
+    'sidePocketScale': d.sidePocketScale,
+    'strapWidthScale': d.strapWidthScale,
+    'accentColor': d.accentColor,
+    'strapColor': d.strapColor,
+    'zipper': d.zipper,
+    'zipperLayout': d.zipperLayout,
+    'material': d.material,
+    'leftPocket': d.leftPocket,
+    'reflective': d.reflective,
+    'chestStrap': d.chestStrap,
+    'backZip': d.backZip,
+    'monogram': d.monogram,
+  });
+
   Future<StoredState> load() async {
     if (_useSqlite && _db != null) {
       final savedRows = await _db!.query(
@@ -113,31 +171,10 @@ class StorageService {
         limit: 1,
       );
 
-      final saved = savedRows
-          .map(
-            (row) => Design(
-              row['model'] as String,
-              id: row['id'] as String,
-              name: row['name'] as String,
-              color: row['color'] as String,
-              pocket: row['pocket'] as String,
-              charm: (row['charm'] as int) == 1,
-            ),
-          )
-          .toList();
-
-      Design? draft;
-      if (draftRows.isNotEmpty) {
-        final row = draftRows.first;
-        draft = Design(
-          row['model'] as String,
-          id: '',
-          name: row['name'] as String,
-          color: row['color'] as String,
-          pocket: row['pocket'] as String,
-          charm: (row['charm'] as int) == 1,
-        );
-      }
+      final saved = savedRows.map((row) => _designFromRow(row)).toList();
+      final draft = draftRows.isEmpty
+          ? null
+          : _designFromRow(draftRows.first, isDraft: true);
 
       return StoredState(saved: saved, draft: draft);
     }
@@ -170,6 +207,7 @@ class StorageService {
             'color': d.color,
             'pocket': d.pocket,
             'charm': d.charm ? 1 : 0,
+            'extra_json': _extraJson(d),
             'updated_at': now - i,
           }, conflictAlgorithm: ConflictAlgorithm.replace);
         }
@@ -183,6 +221,7 @@ class StorageService {
             'color': draft.color,
             'pocket': draft.pocket,
             'charm': draft.charm ? 1 : 0,
+            'extra_json': _extraJson(draft),
             'updated_at': now,
           }, conflictAlgorithm: ConflictAlgorithm.replace);
         }
@@ -198,4 +237,3 @@ class StorageService {
     return await _prefs?.setString(_prefsKey, snapshot) ?? false;
   }
 }
-

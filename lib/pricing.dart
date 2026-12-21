@@ -74,6 +74,30 @@ PriceBreakdown calculatePrice(Design design) {
   final product = productById(design.model);
   final surcharges = <PriceLineItem>[];
 
+  if (design.size == 'S' || design.size == 'M' || design.size == 'L') {
+    final sizeOption = sizeByName(design.size);
+    if (sizeOption.surcharge != 0) {
+      surcharges.add(
+        PriceLineItem(
+          label: 'Kích thước ${sizeOption.label}',
+          amount: sizeOption.surcharge,
+        ),
+      );
+    }
+  } else {
+    final deltaPct = ((design.effectiveScale - 1.0) * 100).round();
+    final rawAdj = (deltaPct * 3000);
+    final roundedAdj = (rawAdj / 5000).round() * 5000;
+    if (roundedAdj != 0) {
+      surcharges.add(
+        PriceLineItem(
+          label: 'Kích thước tùy chỉnh (${(design.effectiveScale * 100).round()}%)',
+          amount: roundedAdj,
+        ),
+      );
+    }
+  }
+
   final colorOption = product.colorByName(design.color);
   if (colorOption.surcharge > 0) {
     surcharges.add(
@@ -81,6 +105,56 @@ PriceBreakdown calculatePrice(Design design) {
         label: 'Màu ${colorOption.name}',
         amount: colorOption.surcharge,
       ),
+    );
+  }
+
+  final accent = accentColorByName(design.accentColor);
+  if (accent.surcharge > 0) {
+    surcharges.add(
+      PriceLineItem(
+        label: 'Phối ngăn trước (${accent.name})',
+        amount: accent.surcharge,
+        slotLabel: AttachSlot.frontLower.label,
+      ),
+    );
+  }
+
+  final strap = strapColorByName(design.strapColor);
+  if (strap.surcharge > 0) {
+    surcharges.add(
+      PriceLineItem(
+        label: 'Quai đeo (${strap.name})',
+        amount: strap.surcharge,
+        slotLabel: AttachSlot.backPanel.label,
+      ),
+    );
+  }
+
+  final zipper = zipperByName(design.zipper);
+  if (zipper.surcharge > 0) {
+    surcharges.add(
+      PriceLineItem(
+        label: 'Khóa kéo ${zipper.name}',
+        amount: zipper.surcharge,
+      ),
+    );
+  }
+
+  final zipLayout = zipperLayoutByName(design.zipperLayout);
+  if (zipLayout.surcharge > 0) {
+    surcharges.add(
+      PriceLineItem(
+        label: 'Vị trí khóa: ${zipLayout.name}',
+        amount: zipLayout.surcharge,
+        slotLabel: AttachSlot.frontLower.label,
+      ),
+    );
+  }
+
+  final mat = materialByName(design.material);
+  if (mat.surcharge > 0) {
+    surcharges.add(
+      PriceLineItem(label: 'Chất liệu ${mat.name}', amount: mat.surcharge),
     );
   }
 
@@ -95,17 +169,45 @@ PriceBreakdown calculatePrice(Design design) {
     );
   }
 
-  if (design.charm) {
-    final charmOption = product.accessoryById('charm');
-    if (charmOption != null && charmOption.surcharge > 0) {
+  final leftPocketOption = product.leftPocketByName(design.leftPocket);
+  if (!leftPocketOption.isNone && leftPocketOption.surcharge > 0) {
+    surcharges.add(
+      PriceLineItem(
+        label: leftPocketOption.name,
+        amount: leftPocketOption.surcharge,
+        slotLabel: leftPocketOption.slot?.label,
+      ),
+    );
+  }
+
+  void addAccessory(String id, bool enabled) {
+    if (!enabled) return;
+    final option = product.accessoryById(id);
+    if (option != null && option.surcharge > 0) {
       surcharges.add(
         PriceLineItem(
-          label: charmOption.name,
-          amount: charmOption.surcharge,
-          slotLabel: charmOption.slot.label,
+          label: option.name,
+          amount: option.surcharge,
+          slotLabel: option.slot.label,
         ),
       );
     }
+  }
+
+  addAccessory('charm', design.charm);
+  addAccessory('reflective', design.reflective);
+  addAccessory('chestStrap', design.chestStrap);
+  addAccessory('backZip', design.backZip);
+
+  final trimmedMonogram = design.monogram.trim();
+  if (trimmedMonogram.isNotEmpty) {
+    surcharges.add(
+      PriceLineItem(
+        label: 'Thêu tên "${trimmedMonogram.toUpperCase()}"',
+        amount: monogramSurcharge,
+        slotLabel: AttachSlot.frontLower.label,
+      ),
+    );
   }
 
   return PriceBreakdown(basePrice: product.basePrice, surcharges: surcharges);

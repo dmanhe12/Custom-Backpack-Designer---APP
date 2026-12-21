@@ -33,6 +33,20 @@ void main() {
       expect(checkPocketConflict(after, 'Túi khóa kéo'), isNull);
       expect(calculatePrice(after).totalPrice, 550000);
     });
+
+    test('Phát hiện xung đột ở vị trí hông trái giữa Túi lưới và Cổng sạc USB', () {
+      final design = Design('Campus', leftPocket: 'Túi lưới');
+      final conflict = checkLeftPocketConflict(design, 'Cổng sạc USB');
+
+      expect(conflict, isNotNull);
+      expect(conflict!.slot, AttachSlot.leftSide);
+      expect(conflict.currentOption, 'Túi lưới');
+      expect(conflict.requestedOption, 'Cổng sạc USB');
+
+      final resolved = resolveLeftPocketConflict(design, 'Cổng sạc USB');
+      expect(resolved.leftPocket, 'Cổng sạc USB');
+      expect(calculatePrice(resolved).totalPrice, 465000);
+    });
   });
 }
 

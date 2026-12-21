@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 /// Dùng chung cho Thành viên 1 (dữ liệu & tính giá) và Thành viên 2 (kiểm tra xung đột 3D).
 enum AttachSlot {
   rightSide('Hông phải'),
-  frontLower('Mặt trước');
+  leftSide('Hông trái'),
+  frontLower('Mặt trước'),
+  backPanel('Mặt sau');
 
   const AttachSlot(this.label);
   final String label;
@@ -25,6 +27,75 @@ class ColorOption {
     'name': name,
     'hex': color.toARGB32(),
     'surcharge': surcharge,
+  };
+}
+
+class MaterialOption {
+  const MaterialOption({
+    required this.name,
+    required this.surcharge,
+    required this.specular,
+    required this.description,
+  });
+
+  final String name;
+  final int surcharge;
+  final double specular;
+  final String description;
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'surcharge': surcharge,
+    'specular': specular,
+    'description': description,
+  };
+}
+
+class SizeOption {
+  const SizeOption({
+    required this.name,
+    required this.label,
+    required this.scale,
+    required this.literDelta,
+    required this.surcharge,
+    required this.description,
+  });
+
+  final String name;
+  final String label;
+  final double scale;
+  final int literDelta;
+  final int surcharge;
+  final String description;
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'label': label,
+    'scale': scale,
+    'literDelta': literDelta,
+    'surcharge': surcharge,
+    'description': description,
+  };
+}
+
+class ZipperLayoutOption {
+  const ZipperLayoutOption({
+    required this.name,
+    required this.label,
+    required this.surcharge,
+    required this.description,
+  });
+
+  final String name;
+  final String label;
+  final int surcharge;
+  final String description;
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'label': label,
+    'surcharge': surcharge,
+    'description': description,
   };
 }
 
@@ -118,6 +189,11 @@ class BackpackProduct {
     orElse: () => supportedPockets.first,
   );
 
+  PocketOption leftPocketByName(String name) => defaultLeftPockets.firstWhere(
+    (p) => p.name == name,
+    orElse: () => defaultLeftPockets.first,
+  );
+
   AccessoryOption? accessoryById(String id) {
     for (final item in supportedAccessories) {
       if (item.id == id) return item;
@@ -136,24 +212,129 @@ class BackpackProduct {
     'defaultColor': defaultColor,
     'supportedColors': supportedColors.map((c) => c.toJson()).toList(),
     'supportedPockets': supportedPockets.map((p) => p.toJson()).toList(),
+    'supportedLeftPockets': defaultLeftPockets.map((p) => p.toJson()).toList(),
     'supportedAccessories': supportedAccessories
         .map((a) => a.toJson())
         .toList(),
   };
 }
 
+const int monogramSurcharge = 30000;
+
 const List<ColorOption> defaultColors = [
   ColorOption(name: 'Rêu', color: Color(0xff557359)),
   ColorOption(name: 'Navy', color: Color(0xff354d69)),
   ColorOption(name: 'Gạch', color: Color(0xffb15e48)),
   ColorOption(name: 'Cát', color: Color(0xffb49a72)),
+  ColorOption(name: 'Đen', color: Color(0xff26292e)),
+  ColorOption(name: 'Kem', color: Color(0xffe2dac6)),
+  ColorOption(name: 'Xanh đá', color: Color(0xff5b87a3)),
+  ColorOption(name: 'Tím than', color: Color(0xff4c3d5e)),
+];
+
+const List<ColorOption> defaultAccentColors = [
+  ColorOption(name: 'Đồng bộ', color: Color(0xff7f8c8d), surcharge: 0),
+  ColorOption(name: 'Đen', color: Color(0xff23262b), surcharge: 20000),
+  ColorOption(name: 'Kem', color: Color(0xffe2dac6), surcharge: 20000),
+  ColorOption(name: 'Gạch', color: Color(0xffb15e48), surcharge: 20000),
+  ColorOption(name: 'Navy', color: Color(0xff354d69), surcharge: 20000),
+  ColorOption(name: 'Rêu', color: Color(0xff557359), surcharge: 20000),
+  ColorOption(name: 'Cát', color: Color(0xffb49a72), surcharge: 20000),
+];
+
+const List<ColorOption> defaultStrapColors = [
+  ColorOption(name: 'Đồng bộ', color: Color(0xff7f8c8d), surcharge: 0),
+  ColorOption(name: 'Đen', color: Color(0xff22252a), surcharge: 15000),
+  ColorOption(name: 'Nâu da', color: Color(0xff6e472b), surcharge: 25000),
+  ColorOption(name: 'Kem', color: Color(0xffddd3bc), surcharge: 15000),
+];
+
+const List<ColorOption> defaultZippers = [
+  ColorOption(name: 'Vàng đồng', color: Color(0xffc6b998), surcharge: 0),
+  ColorOption(name: 'Bạc', color: Color(0xffcfd6de), surcharge: 15000),
+  ColorOption(name: 'Đen mờ', color: Color(0xff2c2f33), surcharge: 15000),
+];
+
+const List<ZipperLayoutOption> defaultZipperLayouts = [
+  ZipperLayoutOption(
+    name: 'Cơ bản',
+    label: 'Cơ bản (1 khóa trước)',
+    surcharge: 0,
+    description: '1 khóa kéo ngang ở ngăn phụ mặt trước và khóa đỉnh chính.',
+  ),
+  ZipperLayoutOption(
+    name: 'Hai tầng',
+    label: 'Hai tầng (2 khóa ngang)',
+    surcharge: 35000,
+    description: 'Thêm 1 khóa kéo ngang tầng trên mặt trước để chia ngăn gọn hơn.',
+  ),
+  ZipperLayoutOption(
+    name: 'Dọc nhanh',
+    label: 'Khóa dọc mặt trước',
+    surcharge: 25000,
+    description: 'Khóa kéo dọc một bên mặt trước giúp lấy đồ nhanh bằng một tay.',
+  ),
+  ZipperLayoutOption(
+    name: 'Đa ngăn',
+    label: 'Đa ngăn (3 khóa kéo)',
+    surcharge: 65000,
+    description: 'Kết hợp khóa ngang, khóa tầng trên và khóa dọc cho người cần nhiều ngăn kéo.',
+  ),
+];
+
+const List<MaterialOption> defaultMaterials = [
+  MaterialOption(
+    name: 'Canvas',
+    surcharge: 0,
+    specular: 0.0,
+    description: 'Vải bố lì bền bỉ, nhẹ và dễ phối màu hằng ngày.',
+  ),
+  MaterialOption(
+    name: 'Chống nước',
+    surcharge: 50000,
+    specular: 0.28,
+    description: 'Vải dù phủ trượt nước, bề mặt mịn bóng nhẹ.',
+  ),
+  MaterialOption(
+    name: 'Da PU',
+    surcharge: 90000,
+    specular: 0.52,
+    description: 'Bề mặt giả da mịn cao cấp, đứng phom và dễ lau sạch.',
+  ),
+];
+
+const List<SizeOption> defaultSizes = [
+  SizeOption(
+    name: 'S',
+    label: 'S · Nhỏ',
+    scale: 0.88,
+    literDelta: -3,
+    surcharge: -30000,
+    description: 'Gọn nhẹ hơn, phù hợp đi học ngắn buổi.',
+  ),
+  SizeOption(
+    name: 'M',
+    label: 'M · Tiêu chuẩn',
+    scale: 1.0,
+    literDelta: 0,
+    surcharge: 0,
+    description: 'Kích thước chuẩn theo phom thiết kế gốc.',
+  ),
+  SizeOption(
+    name: 'L',
+    label: 'L · Lớn',
+    scale: 1.13,
+    literDelta: 5,
+    surcharge: 60000,
+    description: 'Tăng thêm 5 lít sức chứa cho nhiều đồ hoặc du lịch.',
+  ),
 ];
 
 const List<PocketOption> defaultPockets = [
   PocketOption(
     name: 'Không gắn',
     surcharge: 0,
-    description: 'Giữ thân balo gọn nhẹ, không gắn túi hông.',
+    description: 'Giữ thân balo gọn nhẹ, không gắn túi hông phải.',
   ),
   PocketOption(
     name: 'Túi bình nước',
@@ -169,6 +350,26 @@ const List<PocketOption> defaultPockets = [
   ),
 ];
 
+const List<PocketOption> defaultLeftPockets = [
+  PocketOption(
+    name: 'Không gắn',
+    surcharge: 0,
+    description: 'Không gắn phụ kiện ở hông trái.',
+  ),
+  PocketOption(
+    name: 'Túi lưới',
+    slot: AttachSlot.leftSide,
+    surcharge: 35000,
+    description: 'Túi lưới thoáng ở hông trái để dù gấp hoặc chai nước.',
+  ),
+  PocketOption(
+    name: 'Cổng sạc USB',
+    slot: AttachSlot.leftSide,
+    surcharge: 75000,
+    description: 'Cổng sạc USB ngoài gắn ở hông trái nối pin dự phòng bên trong.',
+  ),
+];
+
 const List<AccessoryOption> defaultAccessories = [
   AccessoryOption(
     id: 'charm',
@@ -177,7 +378,59 @@ const List<AccessoryOption> defaultAccessories = [
     surcharge: 25000,
     description: 'Móc trang trí gắn ở mặt trước túi phụ.',
   ),
+  AccessoryOption(
+    id: 'reflective',
+    name: 'Dải phản quang',
+    slot: AttachSlot.frontLower,
+    surcharge: 30000,
+    description: 'Dải phản quang an toàn khi đi buổi tối.',
+  ),
+  AccessoryOption(
+    id: 'chestStrap',
+    name: 'Đai ngực',
+    slot: AttachSlot.backPanel,
+    surcharge: 35000,
+    description: 'Đai khóa nối hai quai đeo giúp giảm tải vai.',
+  ),
+  AccessoryOption(
+    id: 'backZip',
+    name: 'Khóa ẩn chống trộm',
+    slot: AttachSlot.backPanel,
+    surcharge: 35000,
+    description: 'Ngăn khóa kéo ẩn ở mặt lưng đựng ví, hộ chiếu an toàn.',
+  ),
 ];
+
+MaterialOption materialByName(String name) => defaultMaterials.firstWhere(
+  (m) => m.name == name,
+  orElse: () => defaultMaterials.first,
+);
+
+SizeOption sizeByName(String name) => defaultSizes.firstWhere(
+  (s) => s.name == name,
+  orElse: () => defaultSizes[1],
+);
+
+ColorOption accentColorByName(String name) => defaultAccentColors.firstWhere(
+  (c) => c.name == name,
+  orElse: () => defaultAccentColors.first,
+);
+
+ColorOption strapColorByName(String name) => defaultStrapColors.firstWhere(
+  (c) => c.name == name,
+  orElse: () => defaultStrapColors.first,
+);
+
+ColorOption zipperByName(String name) => defaultZippers.firstWhere(
+  (z) => z.name == name,
+  orElse: () => defaultZippers.first,
+);
+
+ZipperLayoutOption zipperLayoutByName(String name) =>
+    defaultZipperLayouts.firstWhere(
+      (z) => z.name == name,
+      orElse: () => defaultZipperLayouts.first,
+    );
 
 /// Danh mục sản phẩm chuẩn của cửa hàng.
 const List<BackpackProduct> catalogProducts = [
@@ -186,7 +439,8 @@ const List<BackpackProduct> catalogProducts = [
     category: 'Đi học',
     name: 'Campus',
     tagline: 'Balo đi học dáng bo tròn',
-    description: 'Dáng bo tròn năng động, có ngăn trước rộng, dễ quan sát khi phối màu thân.',
+    description:
+        'Dáng bo tròn năng động, có ngăn trước rộng, dễ quan sát khi phối màu thân.',
     liters: 18,
     basePrice: 390000,
     defaultColor: 'Rêu',
@@ -200,7 +454,8 @@ const List<BackpackProduct> catalogProducts = [
     category: 'Công sở',
     name: 'Laptop',
     tagline: 'Balo laptop dáng đứng chữ nhật',
-    description: 'Thân cao vuông vức, ngăn chứa rộng rãi cho laptop và tài liệu, gắn túi hông gọn gàng.',
+    description:
+        'Thân cao vuông vức, ngăn chứa rộng rãi cho laptop và tài liệu, gắn túi hông gọn gàng.',
     liters: 24,
     basePrice: 490000,
     defaultColor: 'Navy',
