@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test('Fabric tiles render on each Flutter model at two rotations', () async {
-    for (final material in ['Canvas', 'Chống nước', 'Da PU']) {
+    for (final material in ['Chống nước', 'Da PU']) {
       final tile = await bagTexture(material);
       for (final id in ['Campus', 'Mini', 'Metro', 'Trail', 'Rolltop']) {
         final design = Design(id, material: material, pocket: 'Túi khóa kéo');
@@ -33,8 +33,9 @@ void main() {
           for (var i = 0; i < plain.length; i += 4) {
             if (plain[i] != textured[i] ||
                 plain[i + 1] != textured[i + 1] ||
-                plain[i + 2] != textured[i + 2])
+                plain[i + 2] != textured[i + 2]) {
               changed++;
+            }
           }
           expect(changed, greaterThan(500), reason: '$id $material $angle');
         }

@@ -38,7 +38,7 @@ class Design {
     this.strapColor = 'Đồng bộ',
     this.zipper = 'Vàng đồng',
     this.zipperLayout = 'Cơ bản',
-    this.material = 'Canvas',
+    String material = 'Canvas',
     this.pocket = 'Không gắn',
     this.pocketPos = 'Dưới',
     this.leftPocket = 'Không gắn',
@@ -54,7 +54,8 @@ class Design {
     this.sticker = 'Không gắn',
     this.monogram = '',
     this.monogramColor = 'Nâu đậm',
-  }) : color = color ?? productById(model).defaultColor,
+  }) : material = material == 'Canvas dệt thô' ? 'Canvas' : material,
+       color = color ?? productById(model).defaultColor,
        sizeScale = sizeScale ?? sizeByName(size).scale;
 
   final String model;
@@ -65,6 +66,7 @@ class Design {
   bool swapSides, charm, waterBottle, rainCover, reflective, chestStrap, backZip;
 
   BackpackProduct get product => productById(model);
+  bool get sport => model == 'Thể thao';
   bool get laptop => model == 'Laptop';
   double get effectiveScale => sizeScale.clamp(0.80, 1.20);
   int get liters {

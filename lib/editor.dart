@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'compatibility.dart';
 import 'design.dart';
+import 'laptop_preview.dart';
 import 'preview.dart' show BagPainter, bagTexture;
 import 'studio_preview.dart';
 import 'share_helper.dart';
@@ -2184,6 +2185,11 @@ class _ShowroomState extends State<_Showroom>
   );
 }
 
+Future<CustomPainter> exportPainter(Design d, double angle) async {
+  if (d.sport || d.laptop) return LaptopPreview.painterFor(d, angle);
+  return BagPainter(d, angle, tile: await bagTexture(d.material));
+}
+
 Future<void> exportCard(
   BuildContext context,
   Design design,
@@ -2236,7 +2242,7 @@ Future<void> exportCard(
         fit: BoxFit.contain,
       );
     } else {
-      BagPainter(design, angle, tile: await bagTexture(design.material)).paint(canvas, const Size(1080, 780));
+      (await exportPainter(design, angle)).paint(canvas, const Size(1080, 780));
     }
     canvas.restore();
     label(design.name.isEmpty ? design.model : design.name, 900, 62);
@@ -2279,7 +2285,6 @@ Future<void> exportCard(
 }
 
 Future<void> fourViews(BuildContext context, Design d) async {
-  final tile = await bagTexture(d.material);
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder);
   canvas.drawColor(d.product.previewBgColor, BlendMode.src);
@@ -2288,7 +2293,7 @@ Future<void> fourViews(BuildContext context, Design d) async {
     canvas.save();
     canvas.translate((i % 2) * 900.0, (i ~/ 2) * 1000.0);
     canvas.save();
-    BagPainter(d, -math.pi * i / 2, tile: tile).paint(canvas, const Size(900, 900));
+    (await exportPainter(d, -math.pi * i / 2)).paint(canvas, const Size(900, 900));
     canvas.restore();
     final label = TextPainter(
       text: TextSpan(

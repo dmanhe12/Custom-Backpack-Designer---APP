@@ -69,6 +69,7 @@ flutter:
   assets:
     - assets/poster.png
     - assets/models/laptop.mesh
+    - assets/models/sport.mesh
     - assets/textures/
     - assets/laptop/
 

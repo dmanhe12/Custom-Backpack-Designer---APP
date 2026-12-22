@@ -1,6 +1,5 @@
 import leatherUrl from './textures/puGrain.png';
-import normalUrl from './textures/midnightNormal.png';
-import roughUrl from './textures/midnightRough.png';
+import canvasTile from './canvas.png';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
@@ -15,17 +14,6 @@ function fail(e){console.error(e);signal('failed')}
 function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
 function texture(c){
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;
-}
-// Meshy detail only. Base colors always come from the current design.
-async function loadDetail(){
- const loader=new T.TextureLoader();
- const [normalMap,roughnessMap]=await Promise.all([normalUrl,roughUrl].map(async url=>{
-  const t=await loader.loadAsync(url);
-  t.wrapS=t.wrapT=T.RepeatWrapping;
-  t.anisotropy=4;
-  return t;
- }));
- return {normalMap,roughnessMap};
 }
 // Read only luminance from the supplied sample. The tint stays in Flutter.
 async function leatherDetail(){
@@ -112,7 +100,7 @@ async function start(){
  const pivot=new T.Group();scene.add(pivot);
  const {scene:root}=await new GLTFLoader().parseAsync(binary.buffer,'');
  pivot.add(root);root.position.y=-1.25;
- const nodes={},mats={},[detail,leather]=await Promise.all([loadDetail(),leatherDetail()]);
+ const nodes={},mats={},leather=await leatherDetail();
  const waterproof=waterproofDetail();
  root.traverse(o=>{
   nodes[o.name]=o;if(!o.isMesh)return;
@@ -123,8 +111,11 @@ async function start(){
  });
  // The GLB shares Pocket with bottle sleeves and Shell with the trim.
  const bodyFabric=mats.Shell.clone(),zipFabric=mats.Pocket.clone();
- Object.assign(bodyFabric,detail);
- Object.assign(zipFabric,detail);
+ // Match the Flutter weave: 18 crossings per tile, roughly 46 per 12 cm.
+ const cotton=await new T.TextureLoader().loadAsync(canvasTile);
+ cotton.wrapS=cotton.wrapT=T.RepeatWrapping;
+ cotton.repeat.setScalar(2.55);cotton.rotation=Math.asin(.28);cotton.anisotropy=4;
+ const strapRoughness=mats.Strap.roughness;
  for(const part of [nodes.Main,nodes.Pouch,nodes.VerticalPouch,nodes.SideZip,nodes.SideZipL]){
   part.traverse(o=>{
    if(o.material===mats.Shell)o.material=bodyFabric;
@@ -163,10 +154,20 @@ async function start(){
   const kind=d.material==='Da PU'?2:d.material==='Chống nước'?1:0;
   bodyFabric.color.copy(mats.Shell.color);
   zipFabric.color.copy(mats.Pocket.color);
-  for(const m of [bodyFabric,zipFabric]){
-   Object.assign(m,kind===2?leather:kind===1?waterproof:detail);
-   m.roughness=[1,.65,.68][kind];
-   m.normalScale.setScalar([1.25,.82,1.05][kind]);
+  // Canvas uses the sport weave. Clear its color and bump maps on every
+  // switch back to the designer finishes, which use normal/roughness maps.
+  const weave=kind===0?cotton:null;
+  for(const m of [bodyFabric,zipFabric,mats.Shell,mats.Pocket,mats.Strap]){
+   if(m.map!==weave){
+    m.map=m.bumpMap=weave;
+    m.bumpScale=.05;
+    m.needsUpdate=true;
+   }
+   if(m===bodyFabric||m===zipFabric){
+    Object.assign(m,kind===0?{normalMap:null,roughnessMap:null}:kind===2?leather:waterproof);
+    m.roughness=[.98,.65,.68][kind];
+    m.normalScale.setScalar([1,.82,1.05][kind]);
+   }else m.roughness=kind===0 ? .98 : strapRoughness;
   }
   nodes.Front.scale.set(1+(a-1)*.65,a,1);nodes.Front.position.y=-7.25+2.8*(a-1);nodes.Upper.position.y=5.93+Math.max(0,a-1)*5;
   nodes.LeftStrap.scale.x=nodes.RightStrap.scale.x=d.strapWidthScale;

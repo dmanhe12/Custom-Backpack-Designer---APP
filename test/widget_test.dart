@@ -88,7 +88,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Xem 6 mẫu balo'));
+    await tester.tap(find.text('Xem 7 mẫu balo'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChoiceChip, 'Dã ngoại'));
     await tester.pumpAndSettle();
