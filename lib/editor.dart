@@ -1,6 +1,7 @@
-import 'download_native.dart' if (dart.library.js_interop) 'download_web.dart';
-
+import 'dart:convert';
 import 'dart:ui' as ui;
+
+import 'download_native.dart' if (dart.library.js_interop) 'download_web.dart';
 
 import 'package:share_plus/share_plus.dart';
 
@@ -10,7 +11,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'compatibility.dart';
 import 'design.dart';
-import 'preview.dart';
+import 'preview.dart' show BagPainter;
+import 'studio_preview.dart';
 import 'share_helper.dart';
 
 class Designer extends StatefulWidget {
@@ -867,7 +869,7 @@ class _DesignerState extends State<Designer> {
                                   },
                             child: Transform.scale(
                               scale: stageZoom,
-                              child: BagPreview(d, angle, pitch: pitch),
+                              child: StudioPreview(d, angle, pitch: pitch),
                             ),
                           ),
                         ),
@@ -2074,6 +2076,7 @@ class _Showroom extends StatefulWidget {
 
 class _ShowroomState extends State<_Showroom>
     with SingleTickerProviderStateMixin {
+  final surfaceKey = GlobalKey<StudioSurfaceState>();
   late double angle = widget.initialAngle;
   late double pitch = widget.initialPitch;
   double zoom = 1;
@@ -2105,6 +2108,7 @@ class _ShowroomState extends State<_Showroom>
             context,
             widget.design,
             angle + spin.value * 2 * math.pi,
+            surfaceKey.currentState,
           ),
         ),
       ],
@@ -2126,10 +2130,11 @@ class _ShowroomState extends State<_Showroom>
                   animation: spin,
                   builder: (_, _) => Transform.scale(
                     scale: zoom,
-                    child: BagPreview(
+                    child: StudioPreview(
                       widget.design,
                       angle + spin.value * 2 * math.pi,
                       pitch: pitch,
+                      surfaceKey: surfaceKey,
                     ),
                   ),
                 ),
@@ -2183,8 +2188,22 @@ Future<void> exportCard(
   BuildContext context,
   Design design,
   double angle,
+  StudioSurfaceState? studio,
 ) async {
   try {
+    ui.Image? capture;
+    if (design.laptop && studio != null) {
+      try {
+        final data = await studio.snapshot();
+        if (data != null) {
+          final codec = await ui.instantiateImageCodec(base64Decode(data));
+          capture = (await codec.getNextFrame()).image;
+          codec.dispose();
+        }
+      } catch (_) {
+        // Fall back to the offline painter on context loss.
+      }
+    }
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
     canvas.drawColor(design.product.previewBgColor, BlendMode.src);
@@ -2209,7 +2228,16 @@ Future<void> exportCard(
     label('PACKCRAFT   /   STUDIO', 54, 30);
     canvas.save();
     canvas.translate(0, 100);
-    BagPainter(design, angle).paint(canvas, const Size(1080, 780));
+    if (capture != null) {
+      paintImage(
+        canvas: canvas,
+        rect: const Rect.fromLTWH(0, 0, 1080, 780),
+        image: capture,
+        fit: BoxFit.contain,
+      );
+    } else {
+      BagPainter(design, angle).paint(canvas, const Size(1080, 780));
+    }
     canvas.restore();
     label(design.name.isEmpty ? design.model : design.name, 900, 62);
     label(
@@ -2227,6 +2255,7 @@ Future<void> exportCard(
     final picture = recorder.endRecording();
     final image = await picture.toImage(1080, 1350);
     picture.dispose();
+    capture?.dispose();
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     image.dispose();
     if (!context.mounted || bytes == null) return;

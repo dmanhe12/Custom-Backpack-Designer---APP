@@ -158,11 +158,12 @@ class _ShopHomeState extends State<ShopHome> {
                             'Ba mẫu balo màu kem, xanh rêu và cam đất',
                       ),
                     );
-                    if (compact)
+                    if (compact) {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [poster, intro],
                       );
+                    }
                     return Stack(
                       alignment: Alignment.centerLeft,
                       children: [
