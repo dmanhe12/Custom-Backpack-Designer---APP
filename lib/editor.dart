@@ -803,306 +803,292 @@ class _DesignerState extends State<Designer> {
         builder: (context, box) {
           final wide = box.maxWidth >= 860 && box.maxHeight >= 460;
           final stageHeight = wide
-              ? (box.maxHeight - 105).clamp(260.0, 550.0)
-              : 270.0;
-          final stage = Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                height: stageHeight,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      product.previewBgColor,
-                      product.previewBgColor.withValues(alpha: 0.5),
-                    ],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: scheme.outlineVariant.withValues(alpha: 0.7),
-                  ),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: LayoutBuilder(
-                  builder: (context, stageBox) {
-                    final stageSize = Size(
-                      stageBox.maxWidth,
-                      stageBox.maxHeight,
-                    );
-                    final activeDrag = dragTarget;
-                    final zones = activeDrag == null
-                        ? const <({String id, Offset normPos})>[]
-                        : _validZonesFor(activeDrag);
-                    final selectedZone = activeDrag == null
-                        ? ''
-                        : _currentZoneFor(activeDrag);
-
-                    return Stack(
-                      children: [
-                        Positioned.fill(
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onPanDown: activeDrag == null
-                                ? null
-                                : (e) => _handleDragOnStage(
-                                    e.localPosition,
-                                    stageSize,
-                                  ),
-                            onPanUpdate: (e) {
-                              if (activeDrag != null) {
-                                _handleDragOnStage(e.localPosition, stageSize);
-                              } else {
-                                setState(() {
-                                  angle += e.delta.dx * .018;
-                                  pitch = (pitch + e.delta.dy * .01).clamp(
-                                    -0.55,
-                                    0.55,
-                                  );
-                                });
-                              }
-                            },
-                            onPanEnd: activeDrag == null
-                                ? null
-                                : (_) {
-                                    if (dragOutOfBounds) {
-                                      setState(() => dragOutOfBounds = false);
-                                    }
-                                  },
-                            child: Transform.scale(
-                              scale: stageZoom,
-                              child: StudioPreview(
-                                d,
-                                angle,
-                                pitch: pitch,
-                                surfaceKey: _studios.putIfAbsent(
-                                  d.model,
-                                  () => GlobalKey<StudioSurfaceState>(),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (activeDrag != null)
-                          for (final z in zones)
-                            Positioned(
-                              left: z.normPos.dx * stageSize.width - 34,
-                              top: z.normPos.dy * stageSize.height - 18,
-                              child: IgnorePointer(
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 140),
-                                  width: 68,
-                                  height: 36,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: selectedZone == z.id
-                                        ? scheme.primary.withValues(alpha: 0.88)
-                                        : Colors.white.withValues(alpha: 0.78),
-                                    borderRadius: BorderRadius.circular(999),
-                                    border: Border.all(
-                                      color: selectedZone == z.id
-                                          ? Colors.white
-                                          : scheme.primary,
-                                      width: 2,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    z.id,
-                                    style: TextStyle(
-                                      color: selectedZone == z.id
-                                          ? Colors.white
-                                          : scheme.primary,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                        Positioned(
-                          top: 12,
-                          left: 12,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.92),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.label_important_outline_rounded,
-                                    size: 15,
-                                    color: scheme.primary,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    _activePartDetail,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelMedium
-                                        ?.copyWith(fontWeight: FontWeight.w600),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          top: 12,
-                          right: 12,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.58),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              child: Text(
-                                _viewAngleLabel,
-                                style: Theme.of(context).textTheme.labelSmall
-                                    ?.copyWith(color: Colors.white),
-                              ),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          bottom: 10,
-                          left: 12,
-                          right: 12,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Flexible(
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: dragOutOfBounds
-                                        ? const Color(0xdde65100)
-                                        : activeDrag != null
-                                        ? scheme.primary.withValues(alpha: 0.9)
-                                        : Colors.black.withValues(alpha: 0.38),
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 5,
-                                    ),
-                                    child: Text(
-                                      dragOutOfBounds
-                                          ? 'Ngoài vùng gắn cho phép — kéo vào các ô sáng'
-                                          : activeDrag != null
-                                          ? 'Đang kéo vị trí · Thả vào ô hợp lệ'
-                                          : 'Kéo ngang / dọc để xoay 3D',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              if (activeDrag != null) ...[
-                                const SizedBox(width: 8),
-                                FilledButton.tonal(
-                                  style: FilledButton.styleFrom(
-                                    visualDensity: VisualDensity.compact,
-                                  ),
-                                  onPressed: () => setState(() {
-                                    dragTarget = null;
-                                    dragOutOfBounds = false;
-                                  }),
-                                  child: const Text('Xong'),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
+              ? (box.maxHeight - 150).clamp(240.0, 550.0)
+              : (box.maxHeight * .43).clamp(0.0, 300.0);
+          final stage = Container(
+            key: const ValueKey('designer-stage'),
+            height: stageHeight,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  product.previewBgColor,
+                  product.previewBgColor.withValues(alpha: 0.5),
+                ],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Wrap(
-                  alignment: WrapAlignment.center,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 2,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(
+                color: scheme.outlineVariant.withValues(alpha: 0.7),
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: LayoutBuilder(
+              builder: (context, stageBox) {
+                final stageSize = Size(stageBox.maxWidth, stageBox.maxHeight);
+                final activeDrag = dragTarget;
+                final zones = activeDrag == null
+                    ? const <({String id, Offset normPos})>[]
+                    : _validZonesFor(activeDrag);
+                final selectedZone = activeDrag == null
+                    ? ''
+                    : _currentZoneFor(activeDrag);
+
+                return Stack(
                   children: [
-                    IconButton(
-                      tooltip: 'Thu nhỏ 3D',
-                      icon: const Icon(Icons.zoom_out, size: 20),
-                      onPressed: stageZoom <= 0.8
-                          ? null
-                          : () => setState(
-                              () => stageZoom = (stageZoom - 0.15).clamp(
-                                0.8,
-                                1.45,
+                    Positioned.fill(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onPanDown: activeDrag == null
+                            ? null
+                            : (e) => _handleDragOnStage(
+                                e.localPosition,
+                                stageSize,
                               ),
+                        onPanUpdate: (e) {
+                          if (activeDrag != null) {
+                            _handleDragOnStage(e.localPosition, stageSize);
+                          } else {
+                            setState(() {
+                              angle += e.delta.dx * .018;
+                              pitch = (pitch + e.delta.dy * .01).clamp(
+                                -0.55,
+                                0.55,
+                              );
+                            });
+                          }
+                        },
+                        onPanEnd: activeDrag == null
+                            ? null
+                            : (_) {
+                                if (dragOutOfBounds) {
+                                  setState(() => dragOutOfBounds = false);
+                                }
+                              },
+                        child: Transform.scale(
+                          scale: stageZoom,
+                          child: StudioPreview(
+                            d,
+                            angle,
+                            pitch: pitch,
+                            surfaceKey: _studios.putIfAbsent(
+                              d.model,
+                              () => GlobalKey<StudioSurfaceState>(),
                             ),
-                    ),
-                    IconButton(
-                      tooltip: 'Phóng to 3D',
-                      icon: const Icon(Icons.zoom_in, size: 20),
-                      onPressed: stageZoom >= 1.45
-                          ? null
-                          : () => setState(
-                              () => stageZoom = (stageZoom + 0.15).clamp(
-                                0.8,
-                                1.45,
-                              ),
-                            ),
-                    ),
-                    IconButton(
-                      tooltip: 'Xem toàn màn hình',
-                      icon: const Icon(Icons.fullscreen),
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              _Showroom(d.copy(), angle, initialPitch: pitch),
+                          ),
                         ),
                       ),
                     ),
-                    TextButton(
-                      onPressed: () => setState(() => _focusCamera(0)),
-                      child: const Text('Mặt trước'),
+                    if (activeDrag != null)
+                      for (final z in zones)
+                        Positioned(
+                          left: z.normPos.dx * stageSize.width - 34,
+                          top: z.normPos.dy * stageSize.height - 18,
+                          child: IgnorePointer(
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 140),
+                              width: 68,
+                              height: 36,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: selectedZone == z.id
+                                    ? scheme.primary.withValues(alpha: 0.88)
+                                    : Colors.white.withValues(alpha: 0.78),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: selectedZone == z.id
+                                      ? Colors.white
+                                      : scheme.primary,
+                                  width: 2,
+                                ),
+                              ),
+                              child: Text(
+                                z.id,
+                                style: TextStyle(
+                                  color: selectedZone == z.id
+                                      ? Colors.white
+                                      : scheme.primary,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    Positioned(
+                      top: 12,
+                      left: 12,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.92),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.label_important_outline_rounded,
+                                size: 15,
+                                color: scheme.primary,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                _activePartDetail,
+                                style: Theme.of(context).textTheme.labelMedium
+                                    ?.copyWith(fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
-                    TextButton(
-                      onPressed: () => setState(() => _focusCamera(-.42)),
-                      child: const Text('Góc 3/4'),
+                    Positioned(
+                      top: 12,
+                      right: 12,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.58),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          child: Text(
+                            _viewAngleLabel,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(color: Colors.white),
+                          ),
+                        ),
+                      ),
                     ),
-                    TextButton(
-                      onPressed: () => setState(() => _focusCamera(-1.57)),
-                      child: const Text('Hông phải'),
-                    ),
-                    TextButton(
-                      onPressed: () => setState(() => _focusCamera(1.57)),
-                      child: const Text('Hông trái'),
-                    ),
-                    TextButton(
-                      onPressed: () => setState(() => _focusCamera(math.pi)),
-                      child: const Text('Mặt sau'),
+                    Positioned(
+                      bottom: 10,
+                      left: 12,
+                      right: 12,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Flexible(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: dragOutOfBounds
+                                    ? const Color(0xdde65100)
+                                    : activeDrag != null
+                                    ? scheme.primary.withValues(alpha: 0.9)
+                                    : Colors.black.withValues(alpha: 0.38),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                child: Text(
+                                  dragOutOfBounds
+                                      ? 'Ngoài vùng gắn cho phép — kéo vào các ô sáng'
+                                      : activeDrag != null
+                                      ? 'Đang kéo vị trí · Thả vào ô hợp lệ'
+                                      : 'Kéo ngang / dọc để xoay 3D',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (activeDrag != null) ...[
+                            const SizedBox(width: 8),
+                            FilledButton.tonal(
+                              style: FilledButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              onPressed: () => setState(() {
+                                dragTarget = null;
+                                dragOutOfBounds = false;
+                              }),
+                              child: const Text('Xong'),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                   ],
+                );
+              },
+            ),
+          );
+          final cameraControls = Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 2,
+              children: [
+                IconButton(
+                  tooltip: 'Thu nhỏ 3D',
+                  icon: const Icon(Icons.zoom_out, size: 20),
+                  onPressed: stageZoom <= 0.8
+                      ? null
+                      : () => setState(
+                          () => stageZoom = (stageZoom - 0.15).clamp(0.8, 1.45),
+                        ),
                 ),
-              ),
-            ],
+                IconButton(
+                  tooltip: 'Phóng to 3D',
+                  icon: const Icon(Icons.zoom_in, size: 20),
+                  onPressed: stageZoom >= 1.45
+                      ? null
+                      : () => setState(
+                          () => stageZoom = (stageZoom + 0.15).clamp(0.8, 1.45),
+                        ),
+                ),
+                IconButton(
+                  tooltip: 'Xem toàn màn hình',
+                  icon: const Icon(Icons.fullscreen),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          _Showroom(d.copy(), angle, initialPitch: pitch),
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => setState(() => _focusCamera(0)),
+                  child: const Text('Mặt trước'),
+                ),
+                TextButton(
+                  onPressed: () => setState(() => _focusCamera(-.42)),
+                  child: const Text('Góc 3/4'),
+                ),
+                TextButton(
+                  onPressed: () => setState(() => _focusCamera(-1.57)),
+                  child: const Text('Hông phải'),
+                ),
+                TextButton(
+                  onPressed: () => setState(() => _focusCamera(1.57)),
+                  child: const Text('Hông trái'),
+                ),
+                TextButton(
+                  onPressed: () => setState(() => _focusCamera(math.pi)),
+                  child: const Text('Mặt sau'),
+                ),
+              ],
+            ),
           );
 
           final controls = <Widget>[
+            if (!wide) cameraControls,
             if (widget.onSwitchModel != null)
               _sectionCard(
                 title: 'Chọn dáng balo (Model)',
@@ -2111,9 +2097,20 @@ class _DesignerState extends State<Designer> {
             ),
           ];
           if (!wide) {
-            return ListView(
-              padding: const EdgeInsets.all(16),
-              children: [stage, ...controls],
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: stage,
+                ),
+                Expanded(
+                  child: ListView(
+                    key: const ValueKey('designer-options'),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    children: controls,
+                  ),
+                ),
+              ],
             );
           }
           return Center(
@@ -2126,7 +2123,14 @@ class _DesignerState extends State<Designer> {
                   children: [
                     Expanded(
                       flex: 6,
-                      child: SingleChildScrollView(child: stage),
+                      child: Column(
+                        children: [
+                          stage,
+                          Flexible(
+                            child: SingleChildScrollView(child: cameraControls),
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(width: 24),
                     Expanded(flex: 5, child: ListView(children: controls)),
@@ -2402,10 +2406,10 @@ Future<void> fourViews(
     canvas.translate((i % 2) * 900.0, (i ~/ 2) * 1000.0);
     canvas.save();
     if (captures.isEmpty) {
-      (await exportPainter(d, -math.pi * i / 2)).paint(
-        canvas,
-        const Size(900, 900),
-      );
+      (await exportPainter(
+        d,
+        -math.pi * i / 2,
+      )).paint(canvas, const Size(900, 900));
     } else {
       paintImage(
         canvas: canvas,
