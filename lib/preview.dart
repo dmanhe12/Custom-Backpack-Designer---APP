@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import 'design.dart';
+import 'laptop_preview.dart';
 
 class BagPreview extends StatelessWidget {
   const BagPreview(this.design, this.angle, {this.pitch = 0, super.key});
@@ -10,10 +11,15 @@ class BagPreview extends StatelessWidget {
   final double angle;
   final double pitch;
   @override
-  Widget build(BuildContext context) => CustomPaint(
-    painter: BagPainter(design.copy(), angle, pitch: pitch),
-    size: Size.infinite,
-  );
+  Widget build(BuildContext context) {
+    final fallback = CustomPaint(
+      painter: BagPainter(design.copy(), angle, pitch: pitch),
+      size: Size.infinite,
+    );
+    return design.laptop
+        ? LaptopPreview(design, angle, pitch: pitch, fallback: fallback)
+        : fallback;
+  }
 }
 
 // Rounded 3D surfaces with depth sorting, 2-axis orbit, material sheen, and directional light.
@@ -347,7 +353,16 @@ class BagPainter extends CustomPainter {
       final spH = .45 * spScale;
       final spD = .24 * spScale;
       final py = sideY(design.leftPocketPos);
-      part(leftSign * w, py, .02, spW, spH, spD, meshColor, specularOverride: 0.05);
+      part(
+        leftSign * w,
+        py,
+        .02,
+        spW,
+        spH,
+        spD,
+        meshColor,
+        specularOverride: 0.05,
+      );
       part(
         leftSign * (w + .01),
         py - spH * .76,
