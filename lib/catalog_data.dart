@@ -189,7 +189,10 @@ class BackpackProduct {
     orElse: () => supportedPockets.first,
   );
 
-  PocketOption leftPocketByName(String name) => defaultLeftPockets.firstWhere(
+  List<PocketOption> get supportedLeftPockets =>
+      id == 'Laptop' ? laptopLeftPockets : defaultLeftPockets;
+
+  PocketOption leftPocketByName(String name) => supportedLeftPockets.firstWhere(
     (p) => p.name == name,
     orElse: () => defaultLeftPockets.first,
   );
@@ -212,7 +215,7 @@ class BackpackProduct {
     'defaultColor': defaultColor,
     'supportedColors': supportedColors.map((c) => c.toJson()).toList(),
     'supportedPockets': supportedPockets.map((p) => p.toJson()).toList(),
-    'supportedLeftPockets': defaultLeftPockets.map((p) => p.toJson()).toList(),
+    'supportedLeftPockets': supportedLeftPockets.map((p) => p.toJson()).toList(),
     'supportedAccessories': supportedAccessories
         .map((a) => a.toJson())
         .toList(),
@@ -367,6 +370,16 @@ const List<PocketOption> defaultLeftPockets = [
     slot: AttachSlot.leftSide,
     surcharge: 75000,
     description: 'Cổng sạc USB ngoài gắn ở hông trái nối pin dự phòng bên trong.',
+  ),
+];
+
+const List<PocketOption> laptopLeftPockets = [
+  ...defaultLeftPockets,
+  PocketOption(
+    name: 'Túi khóa kéo',
+    slot: AttachSlot.leftSide,
+    surcharge: 60000,
+    description: 'Túi có khóa kéo ở hông trái để đựng sạc và đồ nhỏ.',
   ),
 ];
 

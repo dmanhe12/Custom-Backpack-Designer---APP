@@ -11,7 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'compatibility.dart';
 import 'design.dart';
-import 'preview.dart' show BagPainter;
+import 'preview.dart' show BagPainter, bagTexture;
 import 'studio_preview.dart';
 import 'share_helper.dart';
 
@@ -1394,7 +1394,7 @@ class _DesignerState extends State<Designer> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      for (final p in defaultLeftPockets)
+                      for (final p in product.supportedLeftPockets)
                         ChoiceChip(
                           label: Text(p.name),
                           selected: d.leftPocket == p.name,
@@ -2236,7 +2236,7 @@ Future<void> exportCard(
         fit: BoxFit.contain,
       );
     } else {
-      BagPainter(design, angle).paint(canvas, const Size(1080, 780));
+      BagPainter(design, angle, tile: await bagTexture(design.material)).paint(canvas, const Size(1080, 780));
     }
     canvas.restore();
     label(design.name.isEmpty ? design.model : design.name, 900, 62);
@@ -2279,6 +2279,7 @@ Future<void> exportCard(
 }
 
 Future<void> fourViews(BuildContext context, Design d) async {
+  final tile = await bagTexture(d.material);
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder);
   canvas.drawColor(d.product.previewBgColor, BlendMode.src);
@@ -2287,7 +2288,7 @@ Future<void> fourViews(BuildContext context, Design d) async {
     canvas.save();
     canvas.translate((i % 2) * 900.0, (i ~/ 2) * 1000.0);
     canvas.save();
-    BagPainter(d, -math.pi * i / 2).paint(canvas, const Size(900, 900));
+    BagPainter(d, -math.pi * i / 2, tile: tile).paint(canvas, const Size(900, 900));
     canvas.restore();
     final label = TextPainter(
       text: TextSpan(

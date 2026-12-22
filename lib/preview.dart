@@ -1,9 +1,33 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/services.dart' show rootBundle;
 
 import 'package:material_ui/material_ui.dart';
 
 import 'design.dart';
 import 'laptop_preview.dart';
+
+// One decoded tile per finish shared by catalog, studio and exports.
+final _tiles = <String, Future<ui.Image>>{};
+Future<ui.Image> bagTexture(String material) {
+  final key = switch (material) {
+    'Da PU' => 'pu',
+    'Chống nước' => 'coat',
+    _ => 'canvas',
+  };
+  return _tiles.putIfAbsent(key, () async {
+    final bytes = await rootBundle.load('assets/textures/$key.png');
+    final codec = await ui.instantiateImageCodec(
+      bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
+    );
+    try {
+      return (await codec.getNextFrame()).image;
+    } finally {
+      codec.dispose();
+    }
+  });
+}
 
 class BagPreview extends StatelessWidget {
   const BagPreview(this.design, this.angle, {this.pitch = 0, super.key});
@@ -12,9 +36,17 @@ class BagPreview extends StatelessWidget {
   final double pitch;
   @override
   Widget build(BuildContext context) {
-    final fallback = CustomPaint(
-      painter: BagPainter(design.copy(), angle, pitch: pitch),
-      size: Size.infinite,
+    final fallback = FutureBuilder<ui.Image>(
+      future: bagTexture(design.material),
+      builder: (_, snapshot) => CustomPaint(
+        painter: BagPainter(
+          design.copy(),
+          angle,
+          pitch: pitch,
+          tile: snapshot.data,
+        ),
+        size: Size.infinite,
+      ),
     );
     return design.laptop
         ? LaptopPreview(design, angle, pitch: pitch, fallback: fallback)
@@ -24,7 +56,8 @@ class BagPreview extends StatelessWidget {
 
 // Rounded 3D surfaces with depth sorting, 2-axis orbit, material sheen, and directional light.
 class BagPainter extends CustomPainter {
-  BagPainter(this.design, this.angle, {this.pitch = 0});
+  BagPainter(this.design, this.angle, {this.pitch = 0, this.tile});
+  final ui.Image? tile;
   final Design design;
   final double angle;
   final double pitch;
@@ -40,7 +73,24 @@ class BagPainter extends CustomPainter {
       Paint()..color = const Color(0x210c2920),
     );
 
-    final faces = <({double depth, Path path, Color color})>[];
+    final faces =
+        <
+          ({
+            double depth,
+            Path? path,
+            Color color,
+            List<Offset>? points,
+            List<Offset>? uv,
+          })
+        >[];
+    final image = tile;
+    final density =
+        (image?.width ?? 0) /
+        switch (design.material) {
+          'Da PU' => .98,
+          'Chống nước' => .32,
+          _ => .71,
+        };
     final cs = math.cos(angle), sn = math.sin(angle);
     final tilt = 0.2 + pitch.clamp(-0.55, 0.55);
     final ct = math.cos(tilt), st = math.sin(tilt);
@@ -62,6 +112,7 @@ class BagPainter extends CustomPainter {
       Color color, {
       double power = .55,
       double? specularOverride,
+      bool fabric = false,
     }) {
       final spec = specularOverride ?? mat.specular;
       double signed(double a) => a.sign * math.pow(a.abs(), power).toDouble();
@@ -75,6 +126,28 @@ class BagPainter extends CustomPainter {
           return project(px, py, pz);
         });
       });
+      // Accumulate surface distances before projection so the weave follows rotation.
+      List<double> distances(int count, Offset Function(int) at) {
+        final values = List.filled(count, 0.0);
+        for (var k = 1; k < count; k++) {
+          values[k] = values[k - 1] + (at(k) - at(k - 1)).distance * density;
+        }
+        return values;
+      }
+
+      final textured = fabric && image != null;
+      final u = textured
+          ? distances(33, (j) {
+              final t = 2 * math.pi * j / 32;
+              return Offset(w * signed(math.cos(t)), d * signed(math.sin(t)));
+            })
+          : null;
+      final v = textured
+          ? distances(15, (i) {
+              final t = math.pi * (i / 14 - .5);
+              return Offset(d * signed(math.cos(t)), h * signed(math.sin(t)));
+            })
+          : null;
       for (var i = 0; i < 14; i++) {
         for (var j = 0; j < 32; j++) {
           final a = rows[i][j],
@@ -107,12 +180,30 @@ class BagPainter extends CustomPainter {
           }
           faces.add((
             depth: (a.z + b.z + c.z + e.z) / 4,
-            path: Path()
-              ..moveTo(a.x, a.y)
-              ..lineTo(b.x, b.y)
-              ..lineTo(c.x, c.y)
-              ..lineTo(e.x, e.y)
-              ..close(),
+            points: textured
+                ? [
+                    Offset(a.x, a.y),
+                    Offset(b.x, b.y),
+                    Offset(c.x, c.y),
+                    Offset(e.x, e.y),
+                  ]
+                : null,
+            uv: u != null && v != null
+                ? [
+                    Offset(u[j], v[i]),
+                    Offset(u[j], v[i + 1]),
+                    Offset(u[j + 1], v[i + 1]),
+                    Offset(u[j + 1], v[i]),
+                  ]
+                : null,
+            path: textured
+                ? null
+                : (Path()
+                    ..moveTo(a.x, a.y)
+                    ..lineTo(b.x, b.y)
+                    ..lineTo(c.x, c.y)
+                    ..lineTo(e.x, e.y)
+                    ..close()),
             color: tint,
           ));
         }
@@ -165,7 +256,7 @@ class BagPainter extends CustomPainter {
     }
 
     // Main body
-    part(0, 0, 0, w, 1.23, .48, body, power: roundness);
+    part(0, 0, 0, w, 1.23, .48, body, power: roundness, fabric: true);
 
     // Top main compartment zipper
     part(0, -1.04, .18, w * .68, .022, .022, zipColor, specularOverride: 0.55);
@@ -175,7 +266,7 @@ class BagPainter extends CustomPainter {
     final fpH = .44 * fpScale;
     final fpD = .18 * fpScale;
     final fpFrontZ = .42 + fpD;
-    part(0, .49, .42, fpW, fpH, fpD, frontPocketColor);
+    part(0, .49, .42, fpW, fpH, fpD, frontPocketColor, fabric: true);
     final layout = design.zipperLayout;
     if (layout != 'Dọc nhanh') {
       // Lower horizontal front zipper + pull tab
@@ -266,19 +357,19 @@ class BagPainter extends CustomPainter {
 
     const webbing = Color(0xff423c35);
     if (design.model == 'Metro') {
-      part(0, -.44, .47, w * .98, .57, .10, body, power: .34);
+      part(0, -.44, .47, w * .98, .57, .10, body, power: .34, fabric: true);
       for (final x in [-.52, .52]) {
         part(x, -.03, .57, .06, .32, .04, webbing);
       }
     } else if (design.model == 'Rolltop') {
-      part(0, -1.08, 0, 1, .22, .54, frontPocketColor);
+      part(0, -1.08, 0, 1, .22, .54, frontPocketColor, fabric: true);
       part(0, -.73, .47, .075, .42, .05, webbing);
     } else if (design.model == 'Trail') {
       for (final y in [-.48, .38]) {
         part(0, y, .12, w * 1.03, .064, .48, webbing, power: .45);
       }
     } else if (design.model == 'Mini') {
-      part(0, .3, .53, .58, .24, .12, frontPocketColor);
+      part(0, .3, .53, .58, .24, .12, frontPocketColor, fabric: true);
     }
 
     double sideY(String pos, {double fallback = .51}) => switch (pos) {
@@ -297,7 +388,16 @@ class BagPainter extends CustomPainter {
       final spH = .48 * spScale;
       final spD = (isZip ? 0.34 : .23) * spScale;
       final py = sideY(design.pocketPos);
-      part(rightSign * w, py, .02, spW, spH, spD, frontPocketColor);
+      part(
+        rightSign * w,
+        py,
+        .02,
+        spW,
+        spH,
+        spD,
+        frontPocketColor,
+        fabric: isZip,
+      );
       if (isZip) {
         part(
           rightSign * (w + spW - .01),
@@ -409,9 +509,51 @@ class BagPainter extends CustomPainter {
 
     faces.sort((a, b) => a.depth.compareTo(b.depth));
     final paint = Paint()..isAntiAlias = false;
-    for (final f in faces) {
-      canvas.drawPath(f.path, paint..color = f.color);
+    final shader = image == null
+        ? null
+        : ui.ImageShader(
+            image,
+            TileMode.repeated,
+            TileMode.repeated,
+            Matrix4.identity().storage,
+            filterQuality: FilterQuality.medium,
+          );
+    final surface = Paint()..shader = shader;
+    final points = <Offset>[],
+        uv = <Offset>[],
+        colors = <Color>[],
+        indices = <int>[];
+    void flush() {
+      if (points.isEmpty) return;
+      final vertices = ui.Vertices(
+        ui.VertexMode.triangles,
+        points,
+        textureCoordinates: uv,
+        colors: colors,
+        indices: indices,
+      );
+      canvas.drawVertices(vertices, BlendMode.modulate, surface);
+      vertices.dispose();
+      points.clear();
+      uv.clear();
+      colors.clear();
+      indices.clear();
     }
+
+    for (final f in faces) {
+      if (f.path != null) {
+        flush();
+        canvas.drawPath(f.path!, paint..color = f.color);
+      } else {
+        final k = points.length;
+        indices.addAll([k, k + 1, k + 2, k, k + 2, k + 3]);
+        points.addAll(f.points!);
+        uv.addAll(f.uv!);
+        colors.addAll([f.color, f.color, f.color, f.color]);
+      }
+    }
+    flush();
+    shader?.dispose();
 
     // Translucent waterproof rain cover overlay when enabled
     if (design.rainCover) {
@@ -481,6 +623,7 @@ class BagPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(BagPainter old) =>
+      tile != old.tile ||
       angle != old.angle ||
       pitch != old.pitch ||
       !design.sameConfig(old.design);
