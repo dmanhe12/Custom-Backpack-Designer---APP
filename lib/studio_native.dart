@@ -6,7 +6,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 class StudioSurface extends StatefulWidget {
-  const StudioSurface(this.payload, this.fallback, {super.key});
+  const StudioSurface(
+    this.payload,
+    this.fallback, {
+    super.key,
+    this.asset = 'index',
+  });
+  final String asset;
   final String payload;
   final Widget fallback;
   @override
@@ -31,10 +37,10 @@ class StudioSurfaceState extends State<StudioSurface> {
     if (mounted && !failed) setState(() => failed = true);
   }
 
-  Future<String?> snapshot() async {
+  Future<String?> snapshot([double? angle]) async {
     if (failed || !ready) return null;
     final data = await controller!.runJavaScriptReturningResult(
-      'window.laptopShot()',
+      'window.laptopShot($angle)',
     );
     final text = data.toString();
     return text.startsWith('"') ? jsonDecode(text) as String : text;
@@ -59,7 +65,8 @@ class StudioSurfaceState extends State<StudioSurface> {
           if (m.message == 'failed') fallback();
         },
       );
-      if (mounted) await c.loadFlutterAsset('assets/laptop/index.html');
+      if (mounted)
+        await c.loadFlutterAsset('assets/laptop/${widget.asset}.html');
     } catch (_) {
       fallback();
     }

@@ -6,7 +6,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:web/web.dart' as web;
 
 class StudioSurface extends StatefulWidget {
-  const StudioSurface(this.payload, this.fallback, {super.key});
+  const StudioSurface(
+    this.payload,
+    this.fallback, {
+    super.key,
+    this.asset = 'index',
+  });
+  final String asset;
   final String payload;
   final Widget fallback;
   @override
@@ -55,14 +61,18 @@ class StudioSurfaceState extends State<StudioSurface> {
       ..pointerEvents = 'none'
       ..width = '100%'
       ..height = '100%';
-    iframe.title = 'Laptop 3D';
-    iframe.src = Uri.base.resolve('assets/assets/laptop/index.html').toString();
+    iframe.title = 'Balo 3D';
+    iframe.src = Uri.base
+        .resolve('assets/assets/laptop/${widget.asset}.html')
+        .toString();
     timer = Timer(const Duration(seconds: 20), fallback);
   }
 
-  Future<String?> snapshot() async {
+  Future<String?> snapshot([double? angle]) async {
     if (failed || !ready) return null;
-    return frame?.contentWindow?.callMethod<JSString>('laptopShot'.toJS).toDart;
+    return frame?.contentWindow
+        ?.callMethod<JSString>('laptopShot'.toJS, angle?.toJS)
+        .toDart;
   }
 
   void send() {

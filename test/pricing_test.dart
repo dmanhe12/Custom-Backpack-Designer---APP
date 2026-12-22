@@ -11,6 +11,8 @@ void main() {
         'Metro',
         'Trail',
         'Rolltop',
+        'Mint Green',
+        'Pale Trail',
       });
 
       final campus = productById('Campus');
@@ -121,27 +123,30 @@ void main() {
       );
     });
 
-    test('Tính đúng phụ thu phối màu từng phần, chất liệu, hông trái và thêu tên', () {
-      final design = Design(
-        'Campus',
-        color: 'Đen',
-        accentColor: 'Kem', // +20k
-        strapColor: 'Nâu da', // +25k
-        zipper: 'Bạc', // +15k
-        material: 'Da PU', // +90k
-        leftPocket: 'Cổng sạc USB', // +75k
-        reflective: true, // +30k
-        chestStrap: true, // +35k
-        monogram: 'manh', // +30k
-      );
+    test(
+      'Tính đúng phụ thu phối màu từng phần, chất liệu, hông trái và thêu tên',
+      () {
+        final design = Design(
+          'Campus',
+          color: 'Đen',
+          accentColor: 'Kem', // +20k
+          strapColor: 'Nâu da', // +25k
+          zipper: 'Bạc', // +15k
+          material: 'Da PU', // +90k
+          leftPocket: 'Cổng sạc USB', // +75k
+          reflective: true, // +30k
+          chestStrap: true, // +35k
+          monogram: 'manh', // +30k
+        );
 
-      final price = calculatePrice(design);
-      // 390k + 20k + 25k + 15k + 90k + 75k + 30k + 35k + 30k = 710k
-      expect(price.totalPrice, 710000);
-      expect(price.asMap['Thêu tên "MANH"'], 30000);
-      expect(price.asMap['Chất liệu Da PU'], 90000);
-      expect(price.asMap['Cổng sạc USB'], 75000);
-    });
+        final price = calculatePrice(design);
+        // 390k + 20k + 25k + 15k + 90k + 75k + 30k + 35k + 30k = 710k
+        expect(price.totalPrice, 710000);
+        expect(price.asMap['Thêu tên "MANH"'], 30000);
+        expect(price.asMap['Chất liệu Da PU'], 90000);
+        expect(price.asMap['Cổng sạc USB'], 75000);
+      },
+    );
 
     test('Thay đổi kích thước S / M / L cập nhật đúng dung tích và giá', () {
       final small = Design('Campus', size: 'S');

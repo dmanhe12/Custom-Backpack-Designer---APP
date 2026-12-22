@@ -266,13 +266,15 @@ const List<ZipperLayoutOption> defaultZipperLayouts = [
     name: 'Hai tầng',
     label: 'Hai tầng (2 khóa ngang)',
     surcharge: 35000,
-    description: 'Thêm 1 khóa kéo ngang tầng trên mặt trước để chia ngăn gọn hơn.',
+    description:
+        'Thêm 1 khóa kéo ngang tầng trên mặt trước để chia ngăn gọn hơn.',
   ),
   ZipperLayoutOption(
     name: 'Dọc nhanh',
     label: 'Khóa dọc mặt trước',
     surcharge: 25000,
-    description: 'Khóa kéo dọc một bên mặt trước giúp lấy đồ nhanh bằng một tay.',
+    description:
+        'Khóa kéo dọc một bên mặt trước giúp lấy đồ nhanh bằng một tay.',
   ),
   ZipperLayoutOption(
     name: 'Đa ngăn',
@@ -366,7 +368,8 @@ const List<PocketOption> defaultLeftPockets = [
     name: 'Cổng sạc USB',
     slot: AttachSlot.leftSide,
     surcharge: 75000,
-    description: 'Cổng sạc USB ngoài gắn ở hông trái nối pin dự phòng bên trong.',
+    description:
+        'Cổng sạc USB ngoài gắn ở hông trái nối pin dự phòng bên trong.',
   ),
 ];
 
@@ -485,14 +488,17 @@ StickerOption stickerByName(String name) => defaultStickers.firstWhere(
 );
 
 /// Danh mục sản phẩm chuẩn của cửa hàng.
+const schoolColors = [
+  ColorOption(name: 'Bạc hà', color: Color(0xff81c6aa)),
+  ...defaultColors,
+];
 const List<BackpackProduct> catalogProducts = [
   BackpackProduct(
     id: 'Campus',
     category: 'Đi học',
     name: 'Campus',
     tagline: 'Balo đi học dáng bo tròn',
-    description:
-        'Dáng bo tròn năng động, có ngăn trước rộng, dễ quan sát khi phối màu thân.',
+    description: 'Dáng bo tròn năng động, có ngăn trước rộng, dễ quan sát khi phối màu thân.',
     liters: 18,
     basePrice: 390000,
     defaultColor: 'Rêu',
@@ -506,8 +512,7 @@ const List<BackpackProduct> catalogProducts = [
     category: 'Công sở',
     name: 'Laptop',
     tagline: 'Balo laptop dáng đứng chữ nhật',
-    description:
-        'Thân cao vuông vức, ngăn chứa rộng rãi cho laptop và tài liệu, gắn túi hông gọn gàng.',
+    description: 'Thân cao vuông vức, ngăn chứa rộng rãi cho laptop và tài liệu, gắn túi hông gọn gàng.',
     liters: 24,
     basePrice: 490000,
     defaultColor: 'Navy',
@@ -568,6 +573,34 @@ const List<BackpackProduct> catalogProducts = [
     basePrice: 620000,
     defaultColor: 'Gạch',
     previewBgColor: Color(0xfff2dfd0),
+    supportedColors: defaultColors,
+    supportedPockets: defaultPockets,
+    supportedAccessories: defaultAccessories,
+  ),
+  BackpackProduct(
+    id: 'Mint Green',
+    name: 'Mint Green',
+    category: 'Đi học',
+    tagline: 'Balo đi học · 3D',
+    description: 'Dáng bo tròn với túi trước nổi và quai đeo cong.',
+    liters: 20,
+    basePrice: 420000,
+    defaultColor: 'Bạc hà',
+    previewBgColor: Color(0xffdcf0e6),
+    supportedColors: schoolColors,
+    supportedPockets: defaultPockets,
+    supportedAccessories: defaultAccessories,
+  ),
+  BackpackProduct(
+    id: 'Pale Trail',
+    name: 'Pale Trail',
+    category: 'Đi học',
+    tagline: 'Balo đi học · 3D',
+    description: 'Thân thuôn cao, tay xách nổi và hai túi hông ôm sát.',
+    liters: 22,
+    basePrice: 450000,
+    defaultColor: 'Cát',
+    previewBgColor: Color(0xfff3e8d6),
     supportedColors: defaultColors,
     supportedPockets: defaultPockets,
     supportedAccessories: defaultAccessories,

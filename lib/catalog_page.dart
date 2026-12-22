@@ -222,7 +222,13 @@ class _CatalogPageState extends State<CatalogPage> {
                 subtitle: Text('${p.liters} lít · ${money(p.basePrice)}'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => open(
-                  Design(p.id, pocket: 'Túi bình nước', accentColor: 'Cát'),
+                  Design(p.id).schoolAsset != null
+                      ? Design(p.id)
+                      : Design(
+                          p.id,
+                          pocket: 'Túi bình nước',
+                          accentColor: 'Cát',
+                        ),
                 ),
               ),
             ),
@@ -241,9 +247,14 @@ class _CatalogPageState extends State<CatalogPage> {
           size: design.size,
           sizeScale: design.sizeScale,
           frontPocketScale: design.frontPocketScale,
+          frontPocket: design.frontPocket || design.zipperLayout != 'Cơ bản',
           sidePocketScale: design.sidePocketScale,
           strapWidthScale: design.strapWidthScale,
-          color: design.color,
+          color:
+              productById(modelId).supportedColors
+                  .any((c) => c.name == design.color)
+              ? design.color
+              : null,
           accentColor: design.accentColor,
           strapColor: design.strapColor,
           zipper: design.zipper,
@@ -482,7 +493,7 @@ class _CatalogPageState extends State<CatalogPage> {
                 itemBuilder: (_) => [
                   for (final v in [
                     'Tất cả',
-                    ...defaultColors.map((c) => c.name),
+                    ...schoolColors.map((c) => c.name),
                   ])
                     PopupMenuItem(value: v, child: Text(v)),
                 ],

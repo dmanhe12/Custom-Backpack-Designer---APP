@@ -36,6 +36,7 @@ class Designer extends StatefulWidget {
 enum _DragTarget { rightPocket, leftPocket, charm }
 
 class _DesignerState extends State<Designer> {
+  final _studios = <String, GlobalKey<StudioSurfaceState>>{};
   Design get d => widget.design;
   double angle = -.42;
   double pitch = 0.0;
@@ -65,6 +66,7 @@ class _DesignerState extends State<Designer> {
     d.size = src.size;
     d.sizeScale = src.sizeScale;
     d.frontPocketScale = src.frontPocketScale;
+    d.frontPocket = src.frontPocket;
     d.sidePocketScale = src.sidePocketScale;
     d.strapWidthScale = src.strapWidthScale;
     d.color = src.color;
@@ -869,7 +871,15 @@ class _DesignerState extends State<Designer> {
                                   },
                             child: Transform.scale(
                               scale: stageZoom,
-                              child: StudioPreview(d, angle, pitch: pitch),
+                              child: StudioPreview(
+                                d,
+                                angle,
+                                pitch: pitch,
+                                surfaceKey: _studios.putIfAbsent(
+                                  d.model,
+                                  () => GlobalKey<StudioSurfaceState>(),
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -1119,16 +1129,38 @@ class _DesignerState extends State<Designer> {
                 FilledButton.tonalIcon(
                   icon: const Icon(Icons.download),
                   label: const Text('Tải ảnh 4 mặt'),
-                  onPressed: () => fourViews(context, d.copy()),
+                  onPressed: () => fourViews(
+                    context,
+                    d.copy(),
+                    _studios[d.model]?.currentState,
+                  ),
                 ),
                 TextButton(
                   onPressed: () => change(() {
+                    if (d.schoolAsset != null) {
+                      d.frontPocket = false;
+                      d.leftPocket = 'Không gắn';
+                      d.charm = false;
+                      d.rainCover = false;
+                      d.reflective = false;
+                      d.backZip = false;
+                      d.chestStrap = false;
+                      d.zipperLayout = 'Cơ bản';
+                      d.sticker = 'Không gắn';
+                      d.monogram = '';
+                      _monogramCtrl.clear();
+                      d.swapSides = false;
+                    }
                     d.pocket = 'Không gắn';
                     d.waterBottle = false;
                     d.accentColor = 'Đồng bộ';
                     pendingConflict = null;
                   }, focusPart: 'Thân cặp'),
-                  child: const Text('Bỏ túi phải và màu nhấn'),
+                  child: Text(
+                    d.schoolAsset == null
+                        ? 'Bỏ túi phải và màu nhấn'
+                        : 'Tháo hết phụ kiện',
+                  ),
                 ),
               ],
             ),
@@ -1174,6 +1206,18 @@ class _DesignerState extends State<Designer> {
                           d.zipper = 'Vàng đồng';
                           d.material = preset.$4;
                           d.pocket = preset.$5;
+                          if (d.schoolAsset != null) {
+                            d.frontPocket = preset.$1 != 'Tối giản';
+                            d.waterBottle = false;
+                            d.zipperLayout = 'Cơ bản';
+                            d.rainCover = false;
+                            d.backZip = false;
+                            if (!d.frontPocket) {
+                              d.sticker = 'Không gắn';
+                              d.monogram = '';
+                              _monogramCtrl.clear();
+                            }
+                          }
                           d.leftPocket = 'Không gắn';
                           d.charm = preset.$6;
                           d.reflective = false;
@@ -1305,6 +1349,28 @@ class _DesignerState extends State<Designer> {
                 ],
               ),
             ),
+            if (d.schoolAsset != null)
+              _sectionCard(
+                title: 'Khóa kéo bổ sung ở ngăn trước',
+                child: Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final enabled in [false, true])
+                      ChoiceChip(
+                        label: Text(enabled ? 'Thêm khóa' : 'Giữ nguyên mẫu'),
+                        selected: d.frontPocket == enabled,
+                        onSelected: (_) => change(
+                          () {
+                            d.frontPocket = enabled;
+                            if (!enabled) d.zipperLayout = 'Cơ bản';
+                          },
+                          focusPart: 'Mặt trước',
+                          targetAngle: 0,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             _sectionCard(
               title: d.swapSides
                   ? 'Túi hông trái (đã đổi bên)'
@@ -1557,7 +1623,9 @@ class _DesignerState extends State<Designer> {
                           max: 1.25,
                           divisions: 10,
                           onChanged: (val) => change(
-                            () => d.frontPocketScale = val,
+                            () {
+                              d.frontPocketScale = val;
+                            },
                             focusPart: 'Mặt trước',
                             targetAngle: 0,
                           ),
@@ -1632,9 +1700,14 @@ class _DesignerState extends State<Designer> {
                                 ? z.name
                                 : '${z.name} (+${z.surcharge ~/ 1000}k)',
                           ),
-                          selected: d.zipperLayout == z.name,
+                          selected:
+                              (d.schoolAsset == null || d.frontPocket) &&
+                              d.zipperLayout == z.name,
                           onSelected: (_) => change(
-                            () => d.zipperLayout = z.name,
+                            () {
+                              d.zipperLayout = z.name;
+                              if (d.schoolAsset != null) d.frontPocket = true;
+                            },
                             focusPart: 'Khóa kéo',
                             targetAngle: 0,
                           ),
@@ -1643,7 +1716,9 @@ class _DesignerState extends State<Designer> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    selectedZipLayout.description,
+                    d.schoolAsset != null && !d.frontPocket
+                        ? 'Chọn kiểu khóa để thêm vào ngăn trước có sẵn.'
+                        : selectedZipLayout.description,
                     style: Theme.of(context).textTheme.bodySmall
                         ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
@@ -2192,7 +2267,7 @@ Future<void> exportCard(
 ) async {
   try {
     ui.Image? capture;
-    if (design.laptop && studio != null) {
+    if (design.hasStudio && studio != null) {
       try {
         final data = await studio.snapshot();
         if (data != null) {
@@ -2278,7 +2353,40 @@ Future<void> exportCard(
   }
 }
 
-Future<void> fourViews(BuildContext context, Design d) async {
+Future<void> fourViews(
+  BuildContext context,
+  Design d, [
+  StudioSurfaceState? studio,
+]) async {
+  final captures = <ui.Image>[];
+  if (d.hasStudio) {
+    try {
+      for (var i = 0; i < 4; i++) {
+        final data = await studio?.snapshot(-math.pi * i / 2);
+        if (data == null) throw StateError('3D unavailable');
+        final codec = await ui.instantiateImageCodec(base64Decode(data));
+        try {
+          captures.add((await codec.getNextFrame()).image);
+        } finally {
+          codec.dispose();
+        }
+      }
+    } catch (_) {
+      for (final img in captures) {
+        img.dispose();
+      }
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Chưa tải được mẫu 3D. Hãy thử lại khi balo hiển thị.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+  }
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder);
   canvas.drawColor(d.product.previewBgColor, BlendMode.src);
@@ -2287,7 +2395,16 @@ Future<void> fourViews(BuildContext context, Design d) async {
     canvas.save();
     canvas.translate((i % 2) * 900.0, (i ~/ 2) * 1000.0);
     canvas.save();
-    BagPainter(d, -math.pi * i / 2).paint(canvas, const Size(900, 900));
+    if (captures.isEmpty) {
+      BagPainter(d, -math.pi * i / 2).paint(canvas, const Size(900, 900));
+    } else {
+      paintImage(
+        canvas: canvas,
+        rect: const Rect.fromLTWH(0, 0, 900, 900),
+        image: captures[i],
+        fit: BoxFit.contain,
+      );
+    }
     canvas.restore();
     final label = TextPainter(
       text: TextSpan(
@@ -2306,6 +2423,9 @@ Future<void> fourViews(BuildContext context, Design d) async {
   }
   final picture = recorder.endRecording();
   final image = await picture.toImage(1800, 2000);
+  for (final img in captures) {
+    img.dispose();
+  }
   picture.dispose();
   try {
     final data = await image.toByteData(format: ui.ImageByteFormat.png);

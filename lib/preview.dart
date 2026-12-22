@@ -16,6 +16,16 @@ class BagPreview extends StatelessWidget {
       painter: BagPainter(design.copy(), angle, pitch: pitch),
       size: Size.infinite,
     );
+    final school = design.schoolAsset;
+    if (school != null) {
+      return Image.asset(
+        'assets/laptop/$school.png',
+        fit: BoxFit.contain,
+        color: design.product.colorByName(design.color).color,
+        colorBlendMode: BlendMode.modulate,
+        semanticLabel: design.product.name,
+      );
+    }
     return design.laptop
         ? LaptopPreview(design, angle, pitch: pitch, fallback: fallback)
         : fallback;

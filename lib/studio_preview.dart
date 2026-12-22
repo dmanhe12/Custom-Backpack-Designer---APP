@@ -57,12 +57,13 @@ class StudioPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fallback = BagPreview(design, angle, pitch: pitch);
-    if (!design.laptop) return fallback;
+    if (!design.hasStudio) return fallback;
     return IgnorePointer(
       child: StudioSurface(
         encode(design, angle, pitch),
         fallback,
-        key: surfaceKey,
+        key: surfaceKey ?? ValueKey(design.model),
+        asset: design.schoolAsset ?? 'index',
       ),
     );
   }

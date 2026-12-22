@@ -7,7 +7,7 @@ export 'catalog_data.dart';
 export 'pricing.dart';
 
 final Map<String, Color> colors = {
-  for (final c in defaultColors) c.name: c.color,
+  for (final c in schoolColors) c.name: c.color,
 };
 
 final Map<String, int> pockets = {
@@ -31,6 +31,7 @@ class Design {
     this.size = 'M',
     double? sizeScale,
     this.frontPocketScale = 1.0,
+    this.frontPocket = false,
     this.sidePocketScale = 1.0,
     this.strapWidthScale = 1.0,
     String? color,
@@ -62,10 +63,23 @@ class Design {
   String material, pocket, pocketPos, leftPocket, leftPocketPos, charmPos;
   String sticker, monogram, monogramColor;
   double sizeScale, frontPocketScale, sidePocketScale, strapWidthScale;
-  bool swapSides, charm, waterBottle, rainCover, reflective, chestStrap, backZip;
+  bool frontPocket;
+  bool swapSides,
+      charm,
+      waterBottle,
+      rainCover,
+      reflective,
+      chestStrap,
+      backZip;
 
   BackpackProduct get product => productById(model);
   bool get laptop => model == 'Laptop';
+  String? get schoolAsset => switch (model) {
+    'Mint Green' => 'Mint',
+    'Pale Trail' => 'Trail',
+    _ => null,
+  };
+  bool get hasStudio => laptop || schoolAsset != null;
   double get effectiveScale => sizeScale.clamp(0.80, 1.20);
   int get liters {
     if (size == 'S' || size == 'M' || size == 'L') {
@@ -76,6 +90,7 @@ class Design {
     }
     return (product.liters * effectiveScale).round().clamp(8, 45);
   }
+
   int get base => product.basePrice;
 
   PriceBreakdown get priceBreakdown => calculatePrice(this);
@@ -98,6 +113,7 @@ class Design {
 
   bool sameConfig(Design other) =>
       model == other.model &&
+      frontPocket == other.frontPocket &&
       size == other.size &&
       (sizeScale - other.sizeScale).abs() < 0.001 &&
       (frontPocketScale - other.frontPocketScale).abs() < 0.001 &&
@@ -132,6 +148,7 @@ class Design {
     'size': size,
     'sizeScale': sizeScale,
     'frontPocketScale': frontPocketScale,
+    'frontPocket': frontPocket,
     'sidePocketScale': sidePocketScale,
     'strapWidthScale': strapWidthScale,
     'color': color,
@@ -163,6 +180,7 @@ class Design {
     id: (m['id'] as String?) ?? '',
     size: (m['size'] as String?) ?? 'M',
     sizeScale: (m['sizeScale'] as num?)?.toDouble(),
+    frontPocket: m['frontPocket'] as bool? ?? true,
     frontPocketScale: (m['frontPocketScale'] as num?)?.toDouble() ?? 1.0,
     sidePocketScale: (m['sidePocketScale'] as num?)?.toDouble() ?? 1.0,
     strapWidthScale: (m['strapWidthScale'] as num?)?.toDouble() ?? 1.0,
