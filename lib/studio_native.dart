@@ -65,8 +65,9 @@ class StudioSurfaceState extends State<StudioSurface> {
           if (m.message == 'failed') fallback();
         },
       );
-      if (mounted)
+      if (mounted) {
         await c.loadFlutterAsset('assets/laptop/${widget.asset}.html');
+      }
     } catch (_) {
       fallback();
     }

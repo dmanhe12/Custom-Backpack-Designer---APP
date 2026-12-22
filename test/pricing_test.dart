@@ -7,6 +7,7 @@ void main() {
       expect(catalogProducts.map((p) => p.id).toSet(), {
         'Campus',
         'Laptop',
+        'Thể thao',
         'Mini',
         'Metro',
         'Trail',

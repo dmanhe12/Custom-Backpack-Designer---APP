@@ -87,12 +87,19 @@ def arch(p,name,mat,points,w,thick):
  pts=[];f=[]
  for i,pt in enumerate(path):
   tangent=(path[min(i+1,len(path)-1)]-path[max(0,i-1)]).normalized()
-  cross=tangent.cross(Vector((1,0,0))).normalized()
+  cross=tangent.cross(Vector((0,0,1))).normalized()
   side=cross.cross(tangent)
   ring=rim(w,thick,thick*.45,3);n=len(ring)
   if i:link(f,(i-1)*n,i*n,n)
   pts.extend(pt+side*x+cross*y for x,y in ring)
  return mesh(name,pts,f,mat,p)
+import numpy as np
+with np.load(os.path.join(folder,'front_strap.npz')) as parts:
+ strap=parts['strap']
+ strap_faces=parts['strap_faces']
+ front_pts=parts['front'].tolist()
+ smooth_pts=parts['smooth'].tolist()
+ front_faces=parts['front_faces'].tolist()
 body=group('Pack')
 pad(body,'Main','Shell',0,0,0,30,42,13,5.1,2.15)
 pad(body,'BackPanel','Strap',0,0,-5.95,29.6,41.6,3,5,1.25)
@@ -102,21 +109,56 @@ welt(body,29.86,41.86,5,-4.4,'Piping',.13)
 welt(body,27.6,39.6,4,6.28,'Shell',.105)
 for s in [-1,1]:
  pad(body,'Slider','Metal',s*.62,21,3.5,1, .65,1.35,.26)
- tube(body,'Pull','Metal',[(s*.62,21.15,4),(s*.78,20.45,5.58),(s*1.1,19.1,6.65)],.16)
- pad(body,'PullTip','Leather',s*1.1,18.65,6.58,.67,1.8,.37,.28)
+ tube(body,'Pull','Metal',[
+  (s*.62,21.18,3.95),(s*.68,21.22,4.65),(s*.76,21.13,5.25),
+  (s*.85,20.84,5.94),(s*.96,20.32,6.45),(s*1.05,19.7,6.71),
+  (s*1.1,19.27,6.76)],.145,False,16)
+ pad(body,'PullTip','Leather',s*1.1,18.65,6.76,.67,1.8,.37,.28)
  p=group('RightStrap' if s>0 else 'LeftStrap',s*8,0,-7,body)
- arch(p,'PaddedStrap','Strap',[(0,17,0),(-s,21,-2),(0,22,-6),(s*1.65,18,-10),(s*2,8,-11),(s*1.3,-3,-10),(s*1,-9,-9)],5,1.42)
- arch(p,'Webbing','Piping',[(s,-8,-9),(s,-12,-7),(s*3,-17,-2),(s*4,-18,1)],2.65,.42)
- pad(p,'Adjuster','Rubber',s,-9,-9,3.9,2.1,1.1,.5)
- pad(p,'AdjusterBand','Strap',s,-9,-9.58,2.8,.83,.19,.18)
-tube(body,'CarryHandle','Strap',[(-6,20,-3),(-5.4,22.7,-3),(-4.2,23.58,-3),(-2,24,-3),(2,24,-3),(4.2,23.58,-3),(5.4,22.7,-3),(6,20,-3)],.77,False,14)
+ # Mirror around the pack centre and reverse winding on the left.
+ faces=strap_faces if s>0 else strap_faces[:,::-1]
+ shoulder=mesh('PaddedStrap',(strap*[s,1,1]).tolist(),faces.tolist(),'Strap',p)
+ shoulder.data.materials.append(mats['Rubber'])
+ for poly in shoulder.data.polygons:
+  if -11.7 < poly.center.z < -9.35:
+   poly.material_index=1
+# Shallow padded webbing, gently leaning toward the rear panel.
+arch(body,'CarryHandle','Strap',[
+ (-6.2,20.35,-2.7),(-5.55,21.35,-2.82),(-4.2,22.08,-3.08),
+ (-2,22.36,-3.38),(0,22.4,-3.5),(2,22.34,-3.38),
+ (4.2,22.02,-3.08),(5.55,21.35,-2.82),(6.2,20.35,-2.7)
+],2.15,.66)
 pad(body,'NamePatch','Label',0,10.6,6.62,9.3,3.05,.39,.61)
 tube(body,'NameBorder','Leather',[(x,y+10.6,6.827) for x,y in rim(8.78,2.55,.45)],.045,True)
 front=group('Front',0,-7.25,6.35,body)
-pad(front,'Pouch','Pocket',0,0,1.56,25,19,4.3,3.4,1.58)
-welt(front,24.9,18.9,3.32,.92,'Piping',.104)
-welt(front,23.4,17.4,2.8,3.51,'Pocket',.087)
-seam(front,21.95,15.96,2.12,3.734)
+pouch=mesh('Pouch',front_pts,front_faces,'Pocket',front)
+# Cut exact material boundaries into the Meshy zipper instead of coloring
+# whole irregular triangles. Keep the existing pull and a single surface.
+import bmesh
+pouch.data.materials.append(mats['Lining'])
+pouch.data.materials.append(mats['Metal'])
+bm=bmesh.new()
+bm.from_mesh(pouch.data)
+for axis,value in [(2,5.15),(2,5.49),(2,5.70),(2,6.04),(0,-10.65),(0,10.65),(1,-2.55)]:
+ normal=Vector((0,0,0))
+ normal[axis]=1
+ bmesh.ops.bisect_plane(bm,geom=list(bm.verts)+list(bm.edges)+list(bm.faces),
+                       plane_co=normal*value,plane_no=normal,dist=1e-6)
+for face in bm.faces:
+ x,depth,h=face.calc_center_median()
+ if depth < -2.55 and abs(x)<10.65 and 5.15<h<6.04:
+  face.material_index=2 if 5.49<h<5.70 else 1
+# Reduce bumps on the teeth, blending out towards the ends.
+for v in bm.verts:
+ x,depth,h=v.co
+ if depth < -2.55 and abs(x)<10.65 and 5.15<h<6.04:
+  blend=min(1,(10.65-abs(x))*2,(h-5.15)*3,(6.04-h)*3)
+  v.co.y+=(-3.56-depth)*blend
+bm.normal_update()
+bm.to_mesh(pouch.data)
+bm.free()
+pouch.data.update()
+mesh('VerticalPouch',smooth_pts,front_faces,'Pocket',front)
 seam(body,25.64,37.64,3.38,6.524)
 seam(body,8.29,2.09,.41,6.842,10.6)
 def zipline(p,n,x,y,z,w):
@@ -131,7 +173,6 @@ def zipline(p,n,x,y,z,w):
  pad(a,'Slider','Metal',-w*.41,-.17,.24,.71,1.04,.34,.26)
  pad(a,'Tab','Leather',-w*.41,-1.22,.35,.54,1.61,.25,.2)
  return a
-zipline(front,'Horizontal',0,5.42,3.76,20.2)
 zipline(body,'Upper',0,5.93,6.56,21)
 vert=zipline(front,'Vertical',7.9,-1,3.8,11)
 vert.rotation_euler.y=-pi/2
@@ -140,15 +181,24 @@ charm=group('Keychain',-8.3,4.8,4.42,front)
 tube(charm,'Ring','Metal',[(x,y-.5,0) for x,y in rim(1.12,1.72,.55)],.116,True)
 pad(charm,'KeyFob','Charm',0,-2.26,0,1.74,2.9,.52,.8)
 pad(charm,'Stud','Metal',0,-1.34,.26,.45,.45,.16,.21)
+# Local pocket axes: width, height, outward depth in cm.
+with np.load(os.path.join(folder,'pockets.npz')) as parts:
+ pocket_data={key:parts[key].tolist() for key in parts.files}
+shared={}
+def attach(parent,key,name):
+ if key in shared:
+  return obj(name,(0,0,0),parent,shared[key])
+ o=mesh(name,pocket_data[key],pocket_data[key+'_faces'],'Pocket',parent)
+ shared[key]=o.data
+ return o
 for s in [-1,1]:
  p=group('SideR' if s==1 else 'SideL',s*14.48,-10,0,body)
  p.rotation_euler.z=s*pi/2
  pocket=group('PouchR' if s==1 else 'PouchL',0,0,0,p)
- pad(pocket,'Sleeve','Pocket',0,0,2,10.7,15.6,5.45,2.28,1.32)
- pad(pocket,'Binding','Piping',0,6.41,2,10.94,1.09,5.74,.5,.34)
+ attach(pocket,'fabric','FabricSleeve'+('R' if s>0 else 'L'))
+ attach(p,'zip','SideZip' if s>0 else 'SideZipL')
  if s>0:
-  zipline(pocket,'SideZip',0,3.6,4.75,7.82)
-  bottle=group('Flask',0,6.8,2.39,p)
+  bottle=group('Flask',0,5.4,2.92,p)
   pts=[];faces=[]
   for j,(y,r) in enumerate([(0,2.33),(6.38,2.33),(6.73,2.29),(7.53,1.52),(8,1.5),(8,0.01)]):
    for k in range(36):pts.append((r*cos(k*pi/18),y,-r*sin(k*pi/18)))
@@ -158,21 +208,19 @@ for s in [-1,1]:
    bpy.ops.mesh.primitive_cylinder_add(vertices=36,radius=r,depth=h)
    o=bpy.context.object;o.parent=bottle;o.location=xyz((0,y,0));o.data.materials.append(mats[mat])
  else:
-  for i in range(12):
-   tube(pocket,'Knit','Piping',[(-3.9,-5+i*.88,4.74),(3.9,-5+i*.88,4.74)],.06,False,4)
   usb=group('USB',0,0,0,p)
   pad(usb,'PortBody','Rubber',0,0,.55,4.4,3.1,1.85,.78)
   pad(usb,'Socket','Metal',0,0,1.53,2.91,1.26,.18,.23)
   pad(usb,'Port','Lining',0,0,1.63,2.37,.86,.1,.16)
-chest=group('Chest',0,3,-17.7,body)
-pad(chest,'Belt','Strap',0,0,0,20,2.2,1,.48)
+chest=group('Chest',0,3,-16.65,body)
+pad(chest,'Belt','Strap',0,0,0,16.8,2.2,1,.48)
 pad(chest,'Clip','Rubber',0,0,-.53,4.52,3.3,1.44,.62)
 pad(chest,'Catch','Metal',0,0,-1.28,1.9,1.12,.22,.33)
 rear=zipline(body,'BackZip',0,-7,-7.49,19);rear.rotation_euler.z=pi
 pad(body,'Rain','Cover',0,0,1,41.4,44,21,7.5,5.5)
 bpy.ops.object.select_all(action='DESELECT')
 bpy.ops.export_scene.gltf(filepath=os.path.join(folder,'laptop.glb'),export_format='GLB',export_yup=True,export_cameras=False,export_animations=False)
-for name in ['Rain','USB','SideZip','Chest','Upper','Vertical','BackZip','Reflective']:
+for name in ['VerticalPouch','Rain','USB','SideZip','SideZipL','Chest','Upper','Vertical','BackZip','Reflective']:
  ob=bpy.data.objects[name]
  for a in [ob]+list(ob.children_recursive):a.hide_set(True);a.hide_render=True
 bpy.ops.export_scene.gltf(filepath=os.path.join(folder,'display.glb'),export_format='GLB',export_yup=True,use_visible=True,export_animations=False)

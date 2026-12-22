@@ -1,3 +1,5 @@
+import leatherUrl from './textures/puGrain.png';
+import canvasTile from './canvas.png';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
@@ -13,19 +15,71 @@ function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height
 function texture(c){
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;
 }
-// Seamless height maps, in the model's 12 cm UV tiles.
-function fabric(kind){
- const a=new Uint8Array(256*256);let seed=17;
- for(let j=0;j<a.length;j++){
-  const x=j%256,y=j>>8;
-  seed=(1664525*seed+1013904223)>>>0;
-  const grain=seed/4294967296-.5;
-  const twill=Math.cos(x*Math.PI/2)*Math.cos(y*Math.PI/2);
-  a[j]=128+(kind===2?grain*95:kind===1?Math.sin((x+y)*Math.PI/2)*31+grain*37:twill*62+grain*65);
+// Read only luminance from the supplied sample. The tint stays in Flutter.
+async function leatherDetail(){
+ const image=await new T.ImageLoader().loadAsync(leatherUrl);
+ const size=512,edge=48,w=size+edge;
+ const ctx=canvas(w,w).getContext('2d');
+ ctx.drawImage(image,0,(image.height-image.width)/2,image.width,image.width,0,0,w,w);
+ const pixels=ctx.getImageData(0,0,w,w).data;
+ const height=new Float32Array(w*w);
+ let mean=0;
+ for(let i=0;i<height.length;i++){
+  mean+=height[i]=(pixels[i*4]+2*pixels[i*4+1]+pixels[i*4+2])*.25;
  }
- const t=new T.DataTexture(a,256,256,T.RedFormat);
- t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;
- t.generateMipmaps=true;t.needsUpdate=true;return t;
+ mean/=height.length;
+ // Crossfade the borders before computing periodic height derivatives.
+ for(const stride of [1,w]){
+  for(let i=0;i<w;i++)for(let j=0;j<edge;j++){
+   const k=i*(stride===1?w:1)+j*stride,t=j/(edge-1);
+   height[k]=height[k]*t+height[k+size*stride]*(1-t);
+  }
+ }
+ const h=(x,y)=>height[((y+size)%size)*w+(x+size)%size];
+ const normal=new Uint8ClampedArray(size*size*4),rough=new Uint8ClampedArray(normal.length);
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  // Texture rows run downward, OpenGL tangent Y runs upward.
+  const dx=(h(x-1,y)-h(x+1,y))*.026,dy=(h(x,y+1)-h(x,y-1))*.026;
+  const k=4*(y*size+x),scale=127.5/Math.sqrt(1+dx*dx+dy*dy);
+  normal[k]=127.5+dx*scale;normal[k+1]=127.5+dy*scale;normal[k+2]=127.5+scale;
+  rough[k]=rough[k+1]=rough[k+2]=Math.min(240,Math.max(115,182-(h(x,y)-mean)*3));
+  normal[k+3]=rough[k+3]=255;
+ }
+ function tile(data){
+  const t=new T.DataTexture(new Uint8Array(data.buffer),size,size);
+  t.flipY=true;t.wrapS=t.wrapT=T.RepeatWrapping;
+  t.repeat.set(.72,.72);t.anisotropy=4;
+  t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;
+  t.needsUpdate=true;
+  return t;
+ }
+ return {normalMap:tile(normal),roughnessMap:tile(rough)};
+}
+// Fine coated weave: periodic thread relief only, no folds or baked lighting.
+function waterproofDetail(){
+ const size=256,normal=new Uint8Array(size*size*4),rough=new Uint8Array(normal.length);
+ let seed=42;
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=4*(y*size+x),u=x*Math.PI/4,v=y*Math.PI/4;
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  const grain=seed/4294967296-.5;
+  const dx=.13*Math.sin(u)*Math.cos(v)+grain*.08;
+  const dy=.10*Math.cos(u)*Math.sin(v)-grain*.08;
+  const scale=127.5/Math.hypot(dx,dy,1);
+  normal[i]=Math.round(127.5+dx*scale);
+  normal[i+1]=Math.round(127.5+dy*scale);
+  normal[i+2]=Math.round(127.5+scale);
+  rough[i]=rough[i+1]=rough[i+2]=Math.round(160+grain*18+5*Math.cos(2*v));
+  normal[i+3]=rough[i+3]=255;
+ }
+ function tile(bytes){
+  const t=new T.DataTexture(bytes,size,size);
+  t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.setScalar(3);
+  t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;
+  t.magFilter=T.LinearFilter;t.anisotropy=4;t.needsUpdate=true;
+  return t;
+ }
+ return {normalMap:tile(normal),roughnessMap:tile(rough)};
 }
 async function start(){
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'});
@@ -46,35 +100,34 @@ async function start(){
  const pivot=new T.Group();scene.add(pivot);
  const {scene:root}=await new GLTFLoader().parseAsync(binary.buffer,'');
  pivot.add(root);root.position.y=-1.25;
- const nodes={},mats={},cloth=[fabric(0),fabric(1),fabric(2)];
+ const nodes={},mats={},leather=await leatherDetail();
+ const waterproof=waterproofDetail();
  root.traverse(o=>{
   nodes[o.name]=o;if(!o.isMesh)return;
   o.castShadow=o.receiveShadow=true;
   const m=o.material;mats[m.name]=m;
   if(m.name==='Metal'){m.metalness=.81;m.roughness=.29}
   if(['Rubber','Bottle'].includes(m.name))m.roughness=.52;
-  if(['Strap','Piping','Leather','Label'].includes(m.name)){
-   m.bumpMap=cloth[m.name==='Strap'||m.name==='Piping'?0:2];m.bumpScale=.075;
-  }
  });
  const school=!!nodes.Laptop_Backpack;
- let textile;
+ let bodyFabric,zipFabric,cotton,strapRoughness;
  if(!school){
- for(const [name,col] of Object.entries({Rubber:0x202833,Label:0xc69464,Bottle:0x507d92,Reflect:0xdde7ec,Cover:0x427299,Leather:0x875539,Lining:0x161b23,Charm:0xe6a338}))mats[name].color.setHex(col);
- Object.assign(mats.Cover,{transparent:true,opacity:.64,depthWrite:false,roughness:.28});
- nodes.Rain.castShadow=false;nodes.Rain.renderOrder=3;
- const weave=canvas(256,256),wc=weave.getContext('2d');
- let seed=13;
- for(let y=0;y<256;y+=2)for(let x=0;x<256;x+=2){
-  seed=(seed*1664525+1013904223)>>>0;
-  const n=229+Math.floor(seed/4294967296*26);
-  wc.fillStyle='rgb('+n+','+n+','+n+')';
-  wc.fillRect(x,y,2,2);
-  wc.fillStyle='rgba(90,90,90,.13)';
-  wc.fillRect(x,y,(x+y)%4?1:2,(x+y)%4?2:1);
- }
- textile=texture(weave);textile.wrapS=textile.wrapT=T.RepeatWrapping;
- for(const m of [mats.Strap,mats.Shell,mats.Pocket])m.map=textile;
+  // The GLB shares Pocket with bottle sleeves and Shell with the trim.
+  bodyFabric=mats.Shell.clone();zipFabric=mats.Pocket.clone();
+  // Match the Flutter weave: 18 crossings per tile, roughly 46 per 12 cm.
+  cotton=await new T.TextureLoader().loadAsync(canvasTile);
+  cotton.wrapS=cotton.wrapT=T.RepeatWrapping;
+  cotton.repeat.setScalar(2.55);cotton.rotation=Math.asin(.28);cotton.anisotropy=4;
+  strapRoughness=mats.Strap.roughness;
+  for(const part of [nodes.Main,nodes.Pouch,nodes.VerticalPouch,nodes.SideZip,nodes.SideZipL]){
+   part.traverse(o=>{
+    if(o.material===mats.Shell)o.material=bodyFabric;
+    if(o.material===mats.Pocket)o.material=zipFabric;
+   });
+  }
+  for(const [name,col] of Object.entries({Rubber:0x202833,Label:0xc69464,Bottle:0x507d92,Reflect:0xdde7ec,Cover:0x427299,Leather:0x875539,Lining:0x161b23,Charm:0xe6a338}))mats[name].color.setHex(col);
+  Object.assign(mats.Cover,{transparent:true,opacity:.64,depthWrite:false,roughness:.28});
+  nodes.Rain.castShadow=false;nodes.Rain.renderOrder=3;
  }
  const sh=canvas(256,128),ctx=sh.getContext('2d');ctx.scale(2,1);
  const gradient=ctx.createRadialGradient(64,64,0,64,64,63);
@@ -95,7 +148,7 @@ async function start(){
  }
  let update;
  if(school){
-   update=schoolViewer(root,nodes,patch,cloth);
+   update=schoolViewer(root,nodes,patch);
  }else{
  const label=patch(nodes.Pack,8.2,2.44,10.6,6.87);
  const emblem=patch(nodes.Front,5.9,5.9,-.4,3.77);
@@ -107,20 +160,35 @@ async function start(){
   mats.Thread.color.copy(mats.Pocket.color).lerp(new T.Color(0xf4ecda),.39);
   mats.Piping.color.copy(mats.Strap.color).multiplyScalar(.64);
   const kind=d.material==='Da PU'?2:d.material==='Chống nước'?1:0;
-  for(const m of [mats.Shell,mats.Pocket]){
-   const surface=kind===2?null:textile;
-   if(m.map!==surface){m.map=surface;m.needsUpdate=true}
-   m.roughness=[.87,.52,.38][kind];m.bumpMap=cloth[kind];m.bumpScale=[.107,.035,.064][kind];
+  bodyFabric.color.copy(mats.Shell.color);
+  zipFabric.color.copy(mats.Pocket.color);
+  // Canvas uses the sport weave. Clear its color and bump maps on every
+  // switch back to the designer finishes, which use normal/roughness maps.
+  const weave=kind===0?cotton:null;
+  for(const m of [bodyFabric,zipFabric,mats.Shell,mats.Pocket,mats.Strap]){
+   if(m.map!==weave){
+    m.map=m.bumpMap=weave;
+    m.bumpScale=.05;
+    m.needsUpdate=true;
+   }
+   if(m===bodyFabric||m===zipFabric){
+    Object.assign(m,kind===0?{normalMap:null,roughnessMap:null}:kind===2?leather:waterproof);
+    m.roughness=[.98,.65,.68][kind];
+    m.normalScale.setScalar([1,.82,1.05][kind]);
+   }else m.roughness=kind===0 ? .98 : strapRoughness;
   }
   nodes.Front.scale.set(1+(a-1)*.65,a,1);nodes.Front.position.y=-7.25+2.8*(a-1);nodes.Upper.position.y=5.93+Math.max(0,a-1)*5;
   nodes.LeftStrap.scale.x=nodes.RightStrap.scale.x=d.strapWidthScale;
-  nodes.Horizontal.visible=d.zipperLayout!=='Dọc nhanh';
+  nodes.VerticalPouch.visible=d.zipperLayout==='Dọc nhanh';
+  nodes.Pouch.visible=!nodes.VerticalPouch.visible;
   nodes.Upper.visible=['Hai tầng','Đa ngăn'].includes(d.zipperLayout);
   nodes.Vertical.visible=['Dọc nhanh','Đa ngăn'].includes(d.zipperLayout);
   nodes.Reflective.visible=!!d.reflective;nodes.BackZip.visible=!!d.backZip;nodes.Chest.visible=!!d.chestStrap;
   nodes.SideR.visible=d.pocket!=='Không gắn';nodes.SideL.visible=d.leftPocket!=='Không gắn';
-  nodes.USB.visible=d.leftPocket==='Cổng sạc USB';nodes.PouchL.visible=!nodes.USB.visible;
+  nodes.USB.visible=d.leftPocket==='Cổng sạc USB';nodes.SideZipL.visible=d.leftPocket==='Túi khóa kéo';
+  nodes.PouchL.visible=!nodes.USB.visible&&!nodes.SideZipL.visible;
   nodes.SideZip.visible=d.pocket==='Túi khóa kéo';
+  nodes.PouchR.visible=!nodes.SideZip.visible;
   nodes.Flask.visible=!!d.waterBottle&&d.pocket==='Túi bình nước';
   for(const side of [1,-1]){
    const p=side===1?nodes.SideR:nodes.SideL,sign=d.swapSides?-side:side;

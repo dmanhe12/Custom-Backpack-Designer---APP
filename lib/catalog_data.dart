@@ -189,7 +189,10 @@ class BackpackProduct {
     orElse: () => supportedPockets.first,
   );
 
-  PocketOption leftPocketByName(String name) => defaultLeftPockets.firstWhere(
+  List<PocketOption> get supportedLeftPockets =>
+      id == 'Laptop' ? laptopLeftPockets : defaultLeftPockets;
+
+  PocketOption leftPocketByName(String name) => supportedLeftPockets.firstWhere(
     (p) => p.name == name,
     orElse: () => defaultLeftPockets.first,
   );
@@ -212,7 +215,7 @@ class BackpackProduct {
     'defaultColor': defaultColor,
     'supportedColors': supportedColors.map((c) => c.toJson()).toList(),
     'supportedPockets': supportedPockets.map((p) => p.toJson()).toList(),
-    'supportedLeftPockets': defaultLeftPockets.map((p) => p.toJson()).toList(),
+    'supportedLeftPockets': supportedLeftPockets.map((p) => p.toJson()).toList(),
     'supportedAccessories': supportedAccessories
         .map((a) => a.toJson())
         .toList(),
@@ -373,6 +376,16 @@ const List<PocketOption> defaultLeftPockets = [
   ),
 ];
 
+const List<PocketOption> laptopLeftPockets = [
+  ...defaultLeftPockets,
+  PocketOption(
+    name: 'Túi khóa kéo',
+    slot: AttachSlot.leftSide,
+    surcharge: 60000,
+    description: 'Túi có khóa kéo ở hông trái để đựng sạc và đồ nhỏ.',
+  ),
+];
+
 const List<ColorOption> defaultMonogramColors = [
   ColorOption(name: 'Nâu đậm', color: Color(0xff2f2419)),
   ColorOption(name: 'Trắng', color: Color(0xfffafafa)),
@@ -517,6 +530,20 @@ const List<BackpackProduct> catalogProducts = [
     basePrice: 490000,
     defaultColor: 'Navy',
     previewBgColor: Color(0xffdfe5ec),
+    supportedColors: defaultColors,
+    supportedPockets: defaultPockets,
+    supportedAccessories: defaultAccessories,
+  ),
+  BackpackProduct(
+    id: 'Thể thao',
+    name: 'Thể thao',
+    category: 'Thể thao',
+    tagline: 'Balo thể thao dáng gọn',
+    description: 'Thân bo tròn, quai ôm vai và ngăn trước rộng để đựng đồ tập.',
+    liters: 20,
+    basePrice: 450000,
+    defaultColor: 'Kem',
+    previewBgColor: Color(0xffe4ede9),
     supportedColors: defaultColors,
     supportedPockets: defaultPockets,
     supportedAccessories: defaultAccessories,
