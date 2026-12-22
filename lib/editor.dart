@@ -1,3 +1,7 @@
+import 'dart:ui' as ui;
+
+import 'package:share_plus/share_plus.dart';
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +16,7 @@ class Designer extends StatefulWidget {
     this.design, {
     required this.onDraft,
     required this.onSave,
+    required this.onCart,
     required this.onChooseModel,
     this.onSwitchModel,
     super.key,
@@ -19,7 +24,7 @@ class Designer extends StatefulWidget {
   final VoidCallback onChooseModel;
   final ValueChanged<String>? onSwitchModel;
   final Design design;
-  final ValueChanged<Design> onDraft, onSave;
+  final ValueChanged<Design> onDraft, onSave, onCart;
   @override
   State<Designer> createState() => _DesignerState();
 }
@@ -301,9 +306,7 @@ class _DesignerState extends State<Designer> {
   }
 
   Future<void> pocket(String next) async {
-    if (next == 'Không gắn' &&
-        d.pocket == 'Túi bình nước' &&
-        d.waterBottle) {
+    if (next == 'Không gắn' && d.pocket == 'Túi bình nước' && d.waterBottle) {
       final confirm = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -350,10 +353,7 @@ class _DesignerState extends State<Designer> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(conflict.message),
-              _conflictPriceBox(conflict),
-            ],
+            children: [Text(conflict.message), _conflictPriceBox(conflict)],
           ),
           actions: [
             TextButton(
@@ -453,26 +453,34 @@ class _DesignerState extends State<Designer> {
   void _randomizeColors() {
     final rng = math.Random();
     final product = d.product;
-    change(() {
-      d.color = product
-          .supportedColors[rng.nextInt(product.supportedColors.length)]
-          .name;
-      d.accentColor =
-          defaultAccentColors[rng.nextInt(defaultAccentColors.length)].name;
-      d.strapColor =
-          defaultStrapColors[rng.nextInt(defaultStrapColors.length)].name;
-      d.zipper = defaultZippers[rng.nextInt(defaultZippers.length)].name;
-      if (d.rainCover) d.rainCover = false;
-    }, focusPart: 'Thân cặp', targetAngle: -.42);
+    change(
+      () {
+        d.color = product
+            .supportedColors[rng.nextInt(product.supportedColors.length)]
+            .name;
+        d.accentColor =
+            defaultAccentColors[rng.nextInt(defaultAccentColors.length)].name;
+        d.strapColor =
+            defaultStrapColors[rng.nextInt(defaultStrapColors.length)].name;
+        d.zipper = defaultZippers[rng.nextInt(defaultZippers.length)].name;
+        if (d.rainCover) d.rainCover = false;
+      },
+      focusPart: 'Thân cặp',
+      targetAngle: -.42,
+    );
   }
 
   void _resetToDefault() {
-    change(() {
-      _applySnapshot(Design(d.model));
-      pendingConflict = null;
-      dragTarget = null;
-      stageZoom = 1.0;
-    }, focusPart: 'Thân cặp', targetAngle: -.42);
+    change(
+      () {
+        _applySnapshot(Design(d.model));
+        pendingConflict = null;
+        dragTarget = null;
+        stageZoom = 1.0;
+      },
+      focusPart: 'Thân cặp',
+      targetAngle: -.42,
+    );
   }
 
   void _showPriceDetailsSheet(PriceBreakdown breakdown) {
@@ -486,9 +494,8 @@ class _DesignerState extends State<Designer> {
           children: [
             Text(
               'Chi tiết báo giá · ${d.model}',
-              style: Theme.of(
-                ctx,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+              style: Theme.of(ctx).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
             for (final line in breakdown.allLines)
@@ -511,9 +518,8 @@ class _DesignerState extends State<Designer> {
               ),
               trailing: Text(
                 money(breakdown.totalPrice),
-                style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+                style: Theme.of(ctx).textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.w800),
               ),
             ),
           ],
@@ -537,10 +543,7 @@ class _DesignerState extends State<Designer> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(conflict.message),
-              _conflictPriceBox(conflict),
-            ],
+            children: [Text(conflict.message), _conflictPriceBox(conflict)],
           ),
           actions: [
             TextButton(
@@ -659,9 +662,8 @@ class _DesignerState extends State<Designer> {
         children: [
           Text(
             title,
-            style: Theme.of(
-              context,
-            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
           child,
@@ -776,6 +778,11 @@ class _DesignerState extends State<Designer> {
                 ),
               ),
               const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Thêm vào giỏ',
+                onPressed: () => widget.onCart(d),
+                icon: const Icon(Icons.add_shopping_cart),
+              ),
               FilledButton.icon(
                 onPressed: save,
                 icon: const Icon(Icons.bookmark_outline),
@@ -1108,8 +1115,22 @@ class _DesignerState extends State<Designer> {
                 runSpacing: 6,
                 children: [
                   for (final preset in const [
-                    ('Tối giản', 'Cát', 'Đồng bộ', 'Canvas', 'Không gắn', false),
-                    ('Đi học', 'Navy', 'Đồng bộ', 'Canvas', 'Túi khóa kéo', true),
+                    (
+                      'Tối giản',
+                      'Cát',
+                      'Đồng bộ',
+                      'Canvas',
+                      'Không gắn',
+                      false,
+                    ),
+                    (
+                      'Đi học',
+                      'Navy',
+                      'Đồng bộ',
+                      'Canvas',
+                      'Túi khóa kéo',
+                      true,
+                    ),
                     (
                       'Cuối tuần',
                       'Rêu',
@@ -1144,7 +1165,7 @@ class _DesignerState extends State<Designer> {
             ),
             if (pendingConflict != null)
               Card(
-                color: const Color(0xfffff3e0),
+                color: scheme.errorContainer,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                   side: const BorderSide(color: Color(0xffef6c00)),
@@ -1204,7 +1225,7 @@ class _DesignerState extends State<Designer> {
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xffedf4f0),
+                  color: scheme.surfaceContainer,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Row(
@@ -1261,7 +1282,9 @@ class _DesignerState extends State<Designer> {
               ),
             ),
             _sectionCard(
-              title: d.swapSides ? 'Túi hông trái (đã đổi bên)' : 'Túi hông phải',
+              title: d.swapSides
+                  ? 'Túi hông trái (đã đổi bên)'
+                  : 'Túi hông phải',
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1282,9 +1305,8 @@ class _DesignerState extends State<Designer> {
                     selectedPocket.isNone
                         ? selectedPocket.description
                         : '${selectedPocket.description} (+${money(selectedPocket.surcharge)})',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                   if (d.pocket != 'Không gắn') ...[
                     const SizedBox(height: 8),
@@ -1304,7 +1326,9 @@ class _DesignerState extends State<Designer> {
                             selected: d.pocketPos == pos,
                             onSelected: (_) => change(
                               () => d.pocketPos = pos,
-                              focusPart: d.swapSides ? 'Hông trái' : 'Hông phải',
+                              focusPart: d.swapSides
+                                  ? 'Hông trái'
+                                  : 'Hông phải',
                               targetAngle: d.swapSides ? 1.57 : -1.57,
                             ),
                           ),
@@ -1359,9 +1383,8 @@ class _DesignerState extends State<Designer> {
                     selectedLeftPocket.isNone
                         ? selectedLeftPocket.description
                         : '${selectedLeftPocket.description} (+${money(selectedLeftPocket.surcharge)})',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                   if (d.leftPocket != 'Không gắn') ...[
                     const SizedBox(height: 8),
@@ -1381,7 +1404,9 @@ class _DesignerState extends State<Designer> {
                             selected: d.leftPocketPos == pos,
                             onSelected: (_) => change(
                               () => d.leftPocketPos = pos,
-                              focusPart: d.swapSides ? 'Hông phải' : 'Hông trái',
+                              focusPart: d.swapSides
+                                  ? 'Hông phải'
+                                  : 'Hông trái',
                               targetAngle: d.swapSides ? -1.57 : 1.57,
                             ),
                           ),
@@ -1466,9 +1491,8 @@ class _DesignerState extends State<Designer> {
                   ),
                   Text(
                     'Tỉ lệ tổng thể: ${(d.effectiveScale * 100).round()}% · Dung tích ~${d.liters} lít',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                   const Divider(height: 20),
                   Row(
@@ -1596,9 +1620,8 @@ class _DesignerState extends State<Designer> {
                   const SizedBox(height: 8),
                   Text(
                     selectedZipLayout.description,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                 ],
               ),
@@ -1610,9 +1633,8 @@ class _DesignerState extends State<Designer> {
                 children: [
                   Text(
                     'Ngăn phụ mặt trước (+20.000 đ khi phối khác màu)',
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    style: Theme.of(context).textTheme.labelMedium
+                        ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                   const SizedBox(height: 6),
                   Wrap(
@@ -1637,9 +1659,8 @@ class _DesignerState extends State<Designer> {
                   const SizedBox(height: 12),
                   Text(
                     'Quai đeo & tay xách (tự quay ra mặt sau)',
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    style: Theme.of(context).textTheme.labelMedium
+                        ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                   const SizedBox(height: 6),
                   Wrap(
@@ -1668,9 +1689,8 @@ class _DesignerState extends State<Designer> {
                   const SizedBox(height: 12),
                   Text(
                     'Khóa kéo & chi tiết kim loại',
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    style: Theme.of(context).textTheme.labelMedium
+                        ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                   const SizedBox(height: 6),
                   Wrap(
@@ -1724,9 +1744,8 @@ class _DesignerState extends State<Designer> {
                   const SizedBox(height: 8),
                   Text(
                     selectedMaterial.description,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                 ],
               ),
@@ -1741,7 +1760,8 @@ class _DesignerState extends State<Designer> {
                     maxLength: 6,
                     textCapitalization: TextCapitalization.characters,
                     decoration: InputDecoration(
-                      labelText: 'Thêu tên / Ký tự lên tag mặt trước (+30.000 đ)',
+                      labelText:
+                          'Thêu tên / Ký tự lên tag mặt trước (+30.000 đ)',
                       hintText: 'VD: MANH, PC26',
                       prefixIcon: const Icon(Icons.badge_outlined),
                       suffixIcon: _monogramCtrl.text.isNotEmpty
@@ -1798,9 +1818,8 @@ class _DesignerState extends State<Designer> {
                   ],
                   Text(
                     'Sticker trang trí mặt trước (+20.000 đ)',
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    style: Theme.of(context).textTheme.labelMedium
+                        ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                   const SizedBox(height: 6),
                   Wrap(
@@ -1971,9 +1990,8 @@ class _DesignerState extends State<Designer> {
                   children: [
                     Text(
                       'Chi tiết báo giá',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 6),
                     for (final line in breakdown.allLines)
@@ -2055,7 +2073,20 @@ class _ShowroomState extends State<_Showroom>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text('${widget.design.model} · 360°')),
+    appBar: AppBar(
+      title: Text('${widget.design.model} · 360°'),
+      actions: [
+        IconButton(
+          tooltip: 'Xuất thẻ PNG',
+          icon: const Icon(Icons.image_outlined),
+          onPressed: () => exportCard(
+            context,
+            widget.design,
+            angle + spin.value * 2 * math.pi,
+          ),
+        ),
+      ],
+    ),
     body: ColoredBox(
       color: widget.design.product.previewBgColor,
       child: Column(
@@ -2124,4 +2155,74 @@ class _ShowroomState extends State<_Showroom>
       ),
     ),
   );
+}
+
+Future<void> exportCard(
+  BuildContext context,
+  Design design,
+  double angle,
+) async {
+  try {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    canvas.drawColor(design.product.previewBgColor, BlendMode.src);
+    void label(String text, double y, double size, {int lines = 1}) {
+      final caption = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: TextStyle(
+            color: const Color(0xff16392e),
+            fontSize: size,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+        maxLines: lines,
+        ellipsis: '…',
+      )..layout(maxWidth: 956);
+      caption.paint(canvas, Offset(62, y));
+      caption.dispose();
+    }
+
+    label('PACKCRAFT   /   STUDIO', 54, 30);
+    canvas.save();
+    canvas.translate(0, 100);
+    BagPainter(design, angle).paint(canvas, const Size(1080, 780));
+    canvas.restore();
+    label(design.name.isEmpty ? design.model : design.name, 900, 62);
+    label(
+      '${design.model} · ${design.liters} L · ${design.color} · ${design.material}',
+      1000,
+      34,
+    );
+    label(
+      'Hông phải: ${design.pocket}   /   Hông trái: ${design.leftPocket}',
+      1056,
+      28,
+    );
+    label(design.accessorySummary, 1110, 28, lines: 3);
+    label(money(design.total), 1240, 48);
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(1080, 1350);
+    picture.dispose();
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    if (!context.mounted || bytes == null) return;
+    final box = context.findRenderObject() as RenderBox;
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [
+          XFile.fromData(bytes.buffer.asUint8List(), mimeType: 'image/png'),
+        ],
+        fileNameOverrides: ['PackCraft-${design.model}.png'],
+        sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
+      ),
+    );
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Không thể xuất ảnh trên thiết bị này.')),
+      );
+    }
+  }
 }

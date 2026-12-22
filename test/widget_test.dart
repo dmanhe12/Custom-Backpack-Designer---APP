@@ -1,9 +1,51 @@
+import 'package:custom_backpack_designer/shop.dart';
+import 'package:custom_backpack_designer/design.dart';
 import 'package:custom_backpack_designer/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test('Cart preserves custom configurations and favorites', () async {
+    SharedPreferences.setMockInitialValues({});
+    final shop = Shop();
+    final bag = Design('Campus', charm: true);
+    shop.favorites.add('Campus');
+    shop.add(bag);
+    shop.add(bag);
+    bag.color = 'Navy';
+    shop.add(bag);
+    await shop.save();
+    final loaded = Shop();
+    await loaded.load();
+    expect(loaded.quantity, 3);
+    expect(loaded.cart.length, 2);
+    expect(loaded.cart.first.design.color, 'Rêu');
+    expect(loaded.favorites, contains('Campus'));
+    expect(loaded.total, bag.total * 3);
+  });
+  testWidgets('Checkout from a budget suggestion', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 900);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Chỉnh bản phối'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chỉnh bản phối'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Thêm vào giỏ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xem giỏ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Đặt thử'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xác nhận'));
+    await tester.pumpAndSettle();
+    expect(find.text('Đơn hàng mô phỏng'), findsOneWidget);
+  });
   testWidgets('Studio presets, history and 360 viewer', (tester) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.devicePixelRatio = 1;
@@ -45,6 +87,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xem 6 mẫu balo'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChoiceChip, 'Dã ngoại'));
     await tester.pumpAndSettle();

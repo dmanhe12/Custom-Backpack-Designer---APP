@@ -4,8 +4,14 @@ import 'catalog_page.dart';
 
 void main() => runApp(const MyApp());
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
+  @override
+  State<MyApp> createState() => _AppState();
+}
+
+class _AppState extends State<MyApp> {
+  bool dark = false;
   @override
   Widget build(BuildContext context) {
     final scheme = ColorScheme.fromSeed(
@@ -30,7 +36,9 @@ class MyApp extends StatelessWidget {
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
-            side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.7)),
+            side: BorderSide(
+              color: scheme.outlineVariant.withValues(alpha: 0.7),
+            ),
           ),
         ),
         filledButtonTheme: FilledButtonThemeData(
@@ -47,7 +55,14 @@ class MyApp extends StatelessWidget {
           elevation: 3,
         ),
       ),
-      home: const CatalogPage(),
+      darkTheme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xff578b76),
+          brightness: Brightness.dark,
+        ),
+      ),
+      themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+      home: CatalogPage(toggleTheme: () => setState(() => dark = !dark)),
     );
   }
 }

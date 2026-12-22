@@ -1,3 +1,5 @@
+import 'shop.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'design.dart';
@@ -7,7 +9,8 @@ import 'share_helper.dart';
 import 'storage_service.dart';
 
 class CatalogPage extends StatefulWidget {
-  const CatalogPage({super.key});
+  const CatalogPage({super.key, required this.toggleTheme});
+  final VoidCallback toggleTheme;
   @override
   State<CatalogPage> createState() => _CatalogPageState();
 }
@@ -20,7 +23,48 @@ class _CatalogPageState extends State<CatalogPage> {
   Design? editing;
   String searchQuery = '';
   String selectedCategory = 'Tất cả';
-  int tab = 0;
+  int tab = 3;
+  final shop = Shop();
+  bool likedOnly = false;
+  String sort = 'Mặc định';
+  int? maxPrice;
+  int? minCapacity;
+  String? filterColor;
+  final search = TextEditingController();
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
+
+  void updateShop() {
+    setState(() {});
+    pending = pending.then((_) async {
+      try {
+        await shop.save();
+      } catch (_) {
+        storageWarning();
+      }
+    });
+  }
+
+  void addCart(Design design) {
+    shop.add(design);
+    updateShop();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Đã thêm ${design.model} vào giỏ'),
+          action: SnackBarAction(
+            label: 'Xem giỏ',
+            onPressed: () => setState(() => tab = 4),
+          ),
+        ),
+      );
+  }
+
+  void browse() => setState(() => tab = 0);
   bool ready = false;
 
   @override
@@ -47,6 +91,11 @@ class _CatalogPageState extends State<CatalogPage> {
         ..clear()
         ..addAll(state.saved);
       draft = state.draft;
+    } catch (_) {
+      storageWarning();
+    }
+    try {
+      await shop.load();
     } catch (_) {
       storageWarning();
     }
@@ -111,6 +160,14 @@ class _CatalogPageState extends State<CatalogPage> {
                   open(Design(product.id));
                 },
                 child: const Text('Tùy chỉnh mẫu này'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(sheet);
+                  addCart(Design(product.id));
+                },
+                icon: const Icon(Icons.shopping_bag_outlined),
+                label: const Text('Thêm vào giỏ'),
               ),
             ],
           ),
@@ -190,6 +247,7 @@ class _CatalogPageState extends State<CatalogPage> {
         });
         persist();
       },
+      onCart: addCart,
       onDraft: (v) {
         setState(() => draft = v.copy());
         persist();
@@ -250,7 +308,11 @@ class _CatalogPageState extends State<CatalogPage> {
 
   List<BackpackProduct> get _filteredProducts {
     final q = searchQuery.trim().toLowerCase();
-    return catalogProducts.where((p) {
+    final results = catalogProducts.where((p) {
+      if (likedOnly && !shop.favorites.contains(p.id)) return false;
+      if (maxPrice != null && p.basePrice > maxPrice!) return false;
+      if (minCapacity != null && p.liters < minCapacity!) return false;
+      if (filterColor != null && p.defaultColor != filterColor) return false;
       final matchCategory =
           selectedCategory == 'Tất cả' || p.category == selectedCategory;
       final matchQuery =
@@ -260,70 +322,19 @@ class _CatalogPageState extends State<CatalogPage> {
           p.description.toLowerCase().contains(q);
       return matchCategory && matchQuery;
     }).toList();
-  }
-
-  Widget _heroBanner() {
-    final feature = Design('Rolltop');
-    return Container(
-      margin: const EdgeInsets.only(bottom: 20),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: const Color(0xff253d36),
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final narrow = box.maxWidth < 530;
-          return Row(
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.all(narrow ? 16 : 32),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Rolltop',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 36,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -1.5,
-                        ),
-                      ),
-                      const Text(
-                        'Balo miệng cuộn · 26 lít',
-                        style: TextStyle(color: Color(0xffdae5db)),
-                      ),
-                      const SizedBox(height: 16),
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          backgroundColor: const Color(0xffe7edcc),
-                          foregroundColor: const Color(0xff203329),
-                        ),
-                        onPressed: () => showProduct(feature.product),
-                        child: const Text('Khám phá mẫu'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              SizedBox(
-                width: box.maxWidth * (narrow ? 0.36 : 0.43),
-                height: narrow ? 164 : 196,
-                child: BagPreview(feature, -.55),
-              ),
-            ],
-          );
-        },
-      ),
-    );
+    if (sort == 'Giá tăng') {
+      results.sort((a, b) => a.basePrice.compareTo(b.basePrice));
+    }
+    if (sort == 'Giá giảm') {
+      results.sort((a, b) => b.basePrice.compareTo(a.basePrice));
+    }
+    return results;
   }
 
   Widget _draftBanner(Design currentDraft) {
     final scheme = Theme.of(context).colorScheme;
     return Card(
-      color: const Color(0xffedf4f0),
+      color: scheme.surfaceContainer,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
         side: BorderSide(color: scheme.primary.withValues(alpha: 0.35)),
@@ -358,11 +369,12 @@ class _CatalogPageState extends State<CatalogPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           TextField(
+            controller: search,
             decoration: InputDecoration(
               hintText: 'Tìm theo tên hoặc kiểu balo',
               prefixIcon: const Icon(Icons.search_rounded),
               filled: true,
-              fillColor: Colors.white,
+              fillColor: Theme.of(context).colorScheme.surface,
               contentPadding: const EdgeInsets.symmetric(vertical: 0),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
@@ -385,12 +397,88 @@ class _CatalogPageState extends State<CatalogPage> {
             spacing: 8,
             runSpacing: 8,
             children: [
+              FilterChip(
+                label: const Text('Yêu thích'),
+                selected: likedOnly,
+                onSelected: (v) => setState(() => likedOnly = v),
+              ),
               for (final cat in categories)
                 ChoiceChip(
                   label: Text(cat),
                   selected: selectedCategory == cat,
                   onSelected: (_) => setState(() => selectedCategory = cat),
                 ),
+            ],
+          ),
+          Wrap(
+            spacing: 10,
+            children: [
+              PopupMenuButton<String>(
+                onSelected: (v) => setState(() => sort = v),
+                itemBuilder: (_) => [
+                  for (final v in ['Mặc định', 'Giá tăng', 'Giá giảm'])
+                    PopupMenuItem(value: v, child: Text(v)),
+                ],
+                child: Chip(label: Text(sort), avatar: const Icon(Icons.sort)),
+              ),
+              PopupMenuButton<int>(
+                onSelected: (v) => setState(() => maxPrice = v == 0 ? null : v),
+                itemBuilder: (_) => [
+                  for (final v in [0, 400000, 500000, 600000])
+                    PopupMenuItem(
+                      value: v,
+                      child: Text(v == 0 ? 'Mọi mức giá' : 'Đến ${money(v)}'),
+                    ),
+                ],
+                child: Chip(
+                  label: Text(
+                    maxPrice == null ? 'Giá' : '≤ ${money(maxPrice!)}',
+                  ),
+                ),
+              ),
+              PopupMenuButton<int>(
+                onSelected: (v) =>
+                    setState(() => minCapacity = v == 0 ? null : v),
+                itemBuilder: (_) => [
+                  for (final v in [0, 18, 24, 26])
+                    PopupMenuItem(
+                      value: v,
+                      child: Text(v == 0 ? 'Mọi dung tích' : 'Từ $v lít'),
+                    ),
+                ],
+                child: Chip(
+                  label: Text(
+                    minCapacity == null ? 'Dung tích' : '≥ $minCapacity L',
+                  ),
+                ),
+              ),
+              PopupMenuButton<String>(
+                onSelected: (v) =>
+                    setState(() => filterColor = v == 'Tất cả' ? null : v),
+                itemBuilder: (_) => [
+                  for (final v in [
+                    'Tất cả',
+                    ...defaultColors.map((c) => c.name),
+                  ])
+                    PopupMenuItem(value: v, child: Text(v)),
+                ],
+                child: Chip(label: Text(filterColor ?? 'Màu')),
+              ),
+              TextButton(
+                onPressed: () {
+                  search.clear();
+                  setState(() {
+                    searchQuery = '';
+                    selectedCategory = 'Tất cả';
+                    likedOnly = false;
+                    maxPrice = null;
+                    minCapacity = null;
+                    filterColor = null;
+                    sort = 'Mặc định';
+                  });
+                },
+                child: const Text('Đặt lại'),
+              ),
             ],
           ),
         ],
@@ -411,7 +499,7 @@ class _CatalogPageState extends State<CatalogPage> {
       margin: const EdgeInsets.only(top: 22),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: scheme.surface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.7)),
       ),
@@ -444,7 +532,7 @@ class _CatalogPageState extends State<CatalogPage> {
                     vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xfff7f5f0),
+                    color: scheme.surfaceContainer,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
@@ -487,6 +575,22 @@ class _CatalogPageState extends State<CatalogPage> {
                   ),
                 ),
                 child: BagPreview(previewDesign, -.45),
+              ),
+              Positioned(
+                right: 6,
+                top: 6,
+                child: IconButton.filledTonal(
+                  tooltip: 'Yêu thích ${p.name}',
+                  onPressed: () {
+                    if (!shop.favorites.add(p.id)) shop.favorites.remove(p.id);
+                    updateShop();
+                  },
+                  icon: Icon(
+                    shop.favorites.contains(p.id)
+                        ? Icons.favorite
+                        : Icons.favorite_border,
+                  ),
+                ),
               ),
               Positioned(
                 top: 14,
@@ -607,7 +711,13 @@ class _CatalogPageState extends State<CatalogPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        ['Balo có sẵn', 'Tự thiết kế', 'Thiết kế của tôi'][tab],
+                        [
+                          'Balo có sẵn',
+                          'Tự thiết kế',
+                          'Thiết kế của tôi',
+                          'PackCraft',
+                          'Giỏ hàng',
+                        ][tab],
                         style: const TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 18,
@@ -626,6 +736,11 @@ class _CatalogPageState extends State<CatalogPage> {
                 ],
               ),
               actions: [
+                IconButton(
+                  tooltip: 'Đổi giao diện',
+                  icon: const Icon(Icons.brightness_6_outlined),
+                  onPressed: widget.toggleTheme,
+                ),
                 if (tab == 0 && saved.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(right: 12),
@@ -638,9 +753,17 @@ class _CatalogPageState extends State<CatalogPage> {
               ],
             ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: (i) => setState(() => tab = i),
+        selectedIndex: const [3, 0, 1, 2, 4].indexOf(tab),
+        labelBehavior: MediaQuery.sizeOf(context).width < 580
+            ? NavigationDestinationLabelBehavior.onlyShowSelected
+            : NavigationDestinationLabelBehavior.alwaysShow,
+        onDestinationSelected: (i) =>
+            setState(() => tab = const [3, 0, 1, 2, 4][i]),
         destinations: [
+          const NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            label: "Trang chủ",
+          ),
           const NavigationDestination(
             icon: Icon(Icons.storefront_outlined),
             selectedIcon: Icon(Icons.storefront),
@@ -663,10 +786,22 @@ class _CatalogPageState extends State<CatalogPage> {
             ),
             label: 'Bộ sưu tập',
           ),
+          NavigationDestination(
+            icon: Badge(
+              isLabelVisible: shop.quantity > 0,
+              label: Text('${shop.quantity}'),
+              child: const Icon(Icons.shopping_bag_outlined),
+            ),
+            label: 'Giỏ hàng',
+          ),
         ],
       ),
       body: !ready
           ? const Center(child: CircularProgressIndicator())
+          : tab == 3
+          ? ShopHome(open: open, browse: browse)
+          : tab == 4
+          ? CartPage(shop: shop, update: updateShop, browse: browse)
           : tab == 1
           ? studio()
           : Center(
@@ -676,7 +811,6 @@ class _CatalogPageState extends State<CatalogPage> {
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
                   children: [
                     if (tab == 0) ...[
-                      _heroBanner(),
                       _searchAndFilterBar(),
                       if (filtered.isEmpty)
                         const Padding(
@@ -919,7 +1053,11 @@ class Comparison extends StatelessWidget {
     final rows = [
       ['Hạng mục', a.name, b.name],
       ['Mẫu', a.model, b.model],
-      ['Kích thước', 'Size ${a.size} (${a.liters} lít)', 'Size ${b.size} (${b.liters} lít)'],
+      [
+        'Kích thước',
+        'Size ${a.size} (${a.liters} lít)',
+        'Size ${b.size} (${b.liters} lít)',
+      ],
       ['Chất liệu', a.material, b.material],
       ['Vị trí khóa', a.zipperLayout, b.zipperLayout],
       ['Màu thân', a.color, b.color],
