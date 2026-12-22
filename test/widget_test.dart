@@ -130,6 +130,8 @@ void main() {
       await restart();
       await tap('Tự thiết kế');
       await tap('Campus');
+      await tap('Bỏ túi phải và màu nhấn');
+      expect(find.text('Tải ảnh 4 mặt'), findsOneWidget);
       await tap('Túi bình nước');
       await tap('Túi khóa kéo');
       await tap('Thay túi');
@@ -144,6 +146,7 @@ void main() {
       await tap('Tự thiết kế');
       await tester.tap(find.text('Laptop'));
       await tester.pumpAndSettle();
+      await tap('Bỏ túi phải và màu nhấn');
       await tap('Lưu thiết kế');
       await tap('Lưu');
       await restart();

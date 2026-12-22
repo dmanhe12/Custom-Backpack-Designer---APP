@@ -1,4 +1,7 @@
 import 'dart:convert';
+
+import 'package:hive_ce/hive.dart';
+
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
@@ -18,6 +21,8 @@ class CartLine {
 }
 
 class Shop {
+  String? user;
+  String get storageKey => user == null ? key : 'shop.$user';
   final favorites = <String>{};
   final cart = <CartLine>[];
   final orders = <Map<String, dynamic>>[];
@@ -25,7 +30,12 @@ class Shop {
   int get quantity => cart.fold(0, (sum, line) => sum + line.quantity);
   static const key = 'packcraft.shop.v1';
   Future<void> load() async {
-    final raw = (await SharedPreferences.getInstance()).getString(key);
+    final raw = Hive.isBoxOpen('packcraft')
+        ? Hive.box<String>('packcraft').get(storageKey) ??
+              (user == null
+                  ? (await SharedPreferences.getInstance()).getString(key)
+                  : null)
+        : (await SharedPreferences.getInstance()).getString(storageKey);
     if (raw == null) return;
     final data = jsonDecode(raw);
     favorites.addAll(List<String>.from(data['favorites']));
@@ -41,7 +51,14 @@ class Shop {
       'cart': cart,
       'orders': orders,
     });
-    if (!await (await SharedPreferences.getInstance()).setString(key, data)) {
+    if (Hive.isBoxOpen('packcraft')) {
+      await Hive.box<String>('packcraft').put(storageKey, data);
+      return;
+    }
+    if (!await (await SharedPreferences.getInstance()).setString(
+      storageKey,
+      data,
+    )) {
       throw StateError('Storage unavailable');
     }
   }
@@ -89,76 +106,72 @@ class _ShopHomeState extends State<ShopHome> {
         child: ListView(
           padding: const EdgeInsets.all(18),
           children: [
-            Container(
-              decoration: BoxDecoration(
-                color: const Color(0xff193f35),
-                borderRadius: BorderRadius.circular(28),
-              ),
-              child: LayoutBuilder(
-                builder: (_, box) {
-                  final compact = box.maxWidth < 600;
-                  final intro = Padding(
-                    padding: EdgeInsets.all(compact ? 22 : 38),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Chọn dáng,\nphối màu.',
-                          style: TextStyle(
-                            fontSize: compact ? 36 : 54,
-                            height: 1.08,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -1.6,
-                            color: Colors.white,
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xffe3efac),
-                            foregroundColor: const Color(0xff193f35),
-                          ),
-                          onPressed: widget.browse,
-                          icon: const Icon(Icons.arrow_forward),
-                          label: Text('Xem ${catalogProducts.length} mẫu balo'),
-                        ),
-                      ],
-                    ),
-                  );
-                  final display = SizedBox(
-                    height: compact ? 170 : 300,
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          left: box.maxWidth * .05,
-                          child: DecoratedBox(
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Color(0xff345b4e),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(28),
+              child: ColoredBox(
+                color: const Color(0xff102f20),
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final compact =
+                        box.maxWidth < 660 ||
+                        MediaQuery.textScalerOf(context).scale(16) > 18;
+                    final intro = Padding(
+                      padding: EdgeInsets.all(
+                        compact ? 20 : box.maxWidth * .032,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Hãy chọn balo\ntheo cách của bạn',
+                            style: TextStyle(
+                              fontSize: compact ? 28 : box.maxWidth * .037,
+                              height: 1.08,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -1.6,
+                              color: Colors.white,
                             ),
                           ),
-                        ),
-                        Positioned.fill(
-                          child: BagPreview(
-                            Design('Metro', color: 'Cát', charm: true),
-                            -.62,
+                          const SizedBox(height: 14),
+                          FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xffe3efac),
+                              foregroundColor: const Color(0xff193f35),
+                            ),
+                            onPressed: widget.browse,
+                            icon: const Icon(Icons.arrow_forward),
+                            label: Text(
+                              'Xem ${catalogProducts.length} mẫu balo',
+                            ),
                           ),
-                        ),
+                        ],
+                      ),
+                    );
+
+                    final poster = AspectRatio(
+                      aspectRatio: compact ? 1.7 : 3,
+                      child: Image.asset(
+                        'assets/poster.png',
+                        fit: BoxFit.cover,
+                        alignment: Alignment.centerRight,
+                        semanticLabel:
+                            'Ba mẫu balo màu kem, xanh rêu và cam đất',
+                      ),
+                    );
+                    if (compact)
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [poster, intro],
+                      );
+                    return Stack(
+                      alignment: Alignment.centerLeft,
+                      children: [
+                        poster,
+                        SizedBox(width: box.maxWidth * .41, child: intro),
                       ],
-                    ),
-                  );
-                  return compact
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [display, intro],
-                        )
-                      : Row(
-                          children: [
-                            Expanded(child: intro),
-                            Expanded(child: display),
-                          ],
-                        );
-                },
+                    );
+                  },
+                ),
               ),
             ),
             const SizedBox(height: 22),
@@ -264,27 +277,48 @@ class CartPage extends StatelessWidget {
   final Shop shop;
   final VoidCallback update, browse;
   Future<void> checkout(BuildContext context) async {
+    var method = 'Khi nhận hàng';
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Xác nhận đơn mô phỏng'),
-        content: Text(
-          '${shop.quantity} balo · ${money(shop.total)}\nĐơn chỉ lưu trên thiết bị, không thu tiền hoặc giao hàng.',
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, refresh) => AlertDialog(
+          title: const Text('Xác nhận đơn mô phỏng'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButton<String>(
+                isExpanded: true,
+                value: method,
+                items: [
+                  for (final option in ['Khi nhận hàng', 'Chuyển khoản thử'])
+                    DropdownMenuItem(value: option, child: Text(option)),
+                ],
+                onChanged: (v) => refresh(() => method = v!),
+              ),
+              Text(
+                '${shop.quantity} balo · ${money(shop.total)}\nĐơn chỉ lưu trên thiết bị, không thu tiền hoặc giao hàng.',
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Quay lại'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Xác nhận'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Quay lại'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Xác nhận'),
-          ),
-        ],
       ),
     );
     if (ok != true || !context.mounted) return;
     shop.orders.insert(0, {
+      'method': method,
+      'status': method == 'Khi nhận hàng'
+          ? 'Chờ thanh toán'
+          : 'Đã thanh toán mô phỏng',
       'date': DateTime.now().toLocal().toString().substring(0, 16),
       'total': shop.total,
       'items': [
@@ -386,7 +420,13 @@ class CartPage extends StatelessWidget {
             for (final order in shop.orders)
               ExpansionTile(
                 title: Text(money(order['total'])),
-                subtitle: Text(order['date']),
+                subtitle: Text(
+                  [
+                    order['date'],
+                    order['method'],
+                    order['status'],
+                  ].whereType<String>().join(' · '),
+                ),
                 children: [
                   for (final item in order['items'])
                     ListTile(

@@ -1,4 +1,5 @@
 import 'shop.dart';
+import 'account.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -24,7 +25,28 @@ class _CatalogPageState extends State<CatalogPage> {
   String searchQuery = '';
   String selectedCategory = 'Tất cả';
   int tab = 3;
-  final shop = Shop();
+  Shop shop = Shop();
+  Future<void> account() async {
+    final logout = shop.user != null;
+    final user = logout ? null : await accountDialog(context);
+    if (!mounted || (!logout && user == null)) return;
+    setState(() => ready = false);
+    await pending;
+    try {
+      final next = Shop()..user = user;
+      await next.load();
+      if (mounted) {
+        setState(() {
+          shop = next;
+          likedOnly = false;
+        });
+      }
+    } catch (_) {
+      storageWarning();
+    }
+    if (mounted) setState(() => ready = true);
+  }
+
   bool likedOnly = false;
   String sort = 'Mặc định';
   int? maxPrice;
@@ -199,7 +221,9 @@ class _CatalogPageState extends State<CatalogPage> {
                 title: Text(p.name),
                 subtitle: Text('${p.liters} lít · ${money(p.basePrice)}'),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => open(Design(p.id)),
+                onTap: () => open(
+                  Design(p.id, pocket: 'Túi bình nước', accentColor: 'Cát'),
+                ),
               ),
             ),
         ],
@@ -741,6 +765,16 @@ class _CatalogPageState extends State<CatalogPage> {
                   icon: const Icon(Icons.brightness_6_outlined),
                   onPressed: widget.toggleTheme,
                 ),
+                if (tab == 3)
+                  IconButton(
+                    tooltip: shop.user == null
+                        ? 'Đăng nhập'
+                        : 'Đăng xuất · ${shop.user}',
+                    onPressed: ready ? account : null,
+                    icon: Icon(
+                      shop.user == null ? Icons.person_outline : Icons.logout,
+                    ),
+                  ),
                 if (tab == 0 && saved.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(right: 12),

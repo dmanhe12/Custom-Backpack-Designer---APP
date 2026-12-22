@@ -1,3 +1,5 @@
+import 'download_native.dart' if (dart.library.js_interop) 'download_web.dart';
+
 import 'dart:ui' as ui;
 
 import 'package:share_plus/share_plus.dart';
@@ -1108,6 +1110,26 @@ class _DesignerState extends State<Designer> {
                   ],
                 ),
               ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                FilledButton.tonalIcon(
+                  icon: const Icon(Icons.download),
+                  label: const Text('Tải ảnh 4 mặt'),
+                  onPressed: () => fourViews(context, d.copy()),
+                ),
+                TextButton(
+                  onPressed: () => change(() {
+                    d.pocket = 'Không gắn';
+                    d.waterBottle = false;
+                    d.accentColor = 'Đồng bộ';
+                    pendingConflict = null;
+                  }, focusPart: 'Thân cặp'),
+                  child: const Text('Bỏ túi phải và màu nhấn'),
+                ),
+              ],
+            ),
             _sectionCard(
               title: 'Phối nhanh',
               child: Wrap(
@@ -2224,5 +2246,51 @@ Future<void> exportCard(
         const SnackBar(content: Text('Không thể xuất ảnh trên thiết bị này.')),
       );
     }
+  }
+}
+
+Future<void> fourViews(BuildContext context, Design d) async {
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+  canvas.drawColor(d.product.previewBgColor, BlendMode.src);
+  const labels = ['Mặt trước', 'Hông phải', 'Mặt sau', 'Hông trái'];
+  for (var i = 0; i < 4; i++) {
+    canvas.save();
+    canvas.translate((i % 2) * 900.0, (i ~/ 2) * 1000.0);
+    canvas.save();
+    BagPainter(d, -math.pi * i / 2).paint(canvas, const Size(900, 900));
+    canvas.restore();
+    final label = TextPainter(
+      text: TextSpan(
+        text: labels[i],
+        style: const TextStyle(
+          color: Color(0xff17372a),
+          fontSize: 36,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    label.paint(canvas, Offset(450 - label.width / 2, 918));
+    label.dispose();
+    canvas.restore();
+  }
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(1800, 2000);
+  picture.dispose();
+  try {
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    await downloadViews(
+      data!.buffer.asUint8List(),
+      'PackCraft-${d.model}-4-mat.png',
+    );
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Không thể xuất ảnh, vui lòng thử lại.')),
+      );
+    }
+  } finally {
+    image.dispose();
   }
 }
