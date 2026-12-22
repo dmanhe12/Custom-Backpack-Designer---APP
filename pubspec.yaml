@@ -69,6 +69,7 @@ flutter:
   assets:
     - assets/poster.png
     - assets/models/laptop.mesh
+    - assets/models/sport.mesh
     - assets/laptop/
 
   # To add assets to your application, add an assets section, like this:

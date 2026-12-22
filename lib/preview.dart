@@ -16,7 +16,7 @@ class BagPreview extends StatelessWidget {
       painter: BagPainter(design.copy(), angle, pitch: pitch),
       size: Size.infinite,
     );
-    return design.laptop
+    return design.laptop || design.sport
         ? LaptopPreview(design, angle, pitch: pitch, fallback: fallback)
         : fallback;
   }

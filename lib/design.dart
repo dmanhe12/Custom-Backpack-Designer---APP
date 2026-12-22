@@ -65,6 +65,7 @@ class Design {
   bool swapSides, charm, waterBottle, rainCover, reflective, chestStrap, backZip;
 
   BackpackProduct get product => productById(model);
+  bool get sport => model == 'Thể thao';
   bool get laptop => model == 'Laptop';
   double get effectiveScale => sizeScale.clamp(0.80, 1.20);
   int get liters {
