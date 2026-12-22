@@ -2,6 +2,7 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import binary from './laptop.glb';
+import canvasTile from './canvas.png';
 
 function signal(state){
  document.body.dataset.status=state;
@@ -71,7 +72,11 @@ async function start(){
   wc.fillRect(x,y,(x+y)%4?1:2,(x+y)%4?2:1);
  }
  const textile=texture(weave);textile.wrapS=textile.wrapT=T.RepeatWrapping;
- for(const m of [mats.Strap,mats.Shell,mats.Pocket])m.map=textile;
+ // Match the Flutter weave: 18 crossings per tile, roughly 46 per 12 cm.
+ const cotton=await new T.TextureLoader().loadAsync(canvasTile);
+ cotton.wrapS=cotton.wrapT=T.RepeatWrapping;
+ cotton.repeat.setScalar(2.55);cotton.rotation=Math.asin(.28);cotton.anisotropy=4;
+ const strapRoughness=mats.Strap.roughness;
  const sh=canvas(256,128),ctx=sh.getContext('2d');ctx.scale(2,1);
  const gradient=ctx.createRadialGradient(64,64,0,64,64,63);
  gradient.addColorStop(0,'rgba(13,22,36,.32)');gradient.addColorStop(1,'rgba(13,22,36,0)');
@@ -100,10 +105,15 @@ async function start(){
   mats.Piping.color.copy(mats.Strap.color).multiplyScalar(.64);
   const kind=d.material==='Da PU'?2:d.material==='Chống nước'?1:0;
   for(const m of [mats.Shell,mats.Pocket]){
-   const surface=kind===2?null:textile;
+   const surface=[cotton,textile,null][kind];
    if(m.map!==surface){m.map=surface;m.needsUpdate=true}
-   m.roughness=[.87,.52,.38][kind];m.bumpMap=cloth[kind];m.bumpScale=[.107,.035,.064][kind];
+   m.roughness=[.98,.52,.38][kind];m.bumpMap=kind===0?cotton:cloth[kind];m.bumpScale=[.05,.035,.064][kind];
   }
+  const strap=mats.Strap;
+  strap.map=kind===0?cotton:textile;
+  strap.bumpMap=kind===0?cotton:cloth[0];
+  strap.bumpScale=kind===0 ? .05 : .075;
+  strap.roughness=kind===0 ? .98 : strapRoughness;
   nodes.Front.scale.set(1+(a-1)*.65,a,1);nodes.Front.position.y=-7.25+2.8*(a-1);nodes.Upper.position.y=5.93+Math.max(0,a-1)*5;
   nodes.LeftStrap.scale.x=nodes.RightStrap.scale.x=d.strapWidthScale;
   nodes.Horizontal.visible=d.zipperLayout!=='Dọc nhanh';
