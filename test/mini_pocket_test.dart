@@ -50,11 +50,16 @@ void main() {
     expect(find.text('Túi & cổng hông trái'), findsNothing);
     expect(draft.total, 310000);
     for (final label in ['Có', 'Không']) {
-      final chip = find.widgetWithText(ChoiceChip, label);
-      await t.ensureVisible(chip);
-      await t.tap(chip);
+      final menu = find.text('Túi hông');
+      await t.ensureVisible(menu);
+      await t.tap(menu);
       await t.pumpAndSettle();
-      expect(t.widget<ChoiceChip>(chip).selected, isTrue);
+      final option = find.byKey(ValueKey(label));
+      expect(option.hitTestable(), findsOneWidget);
+      await t.tap(option);
+      await t.pumpAndSettle();
+      expect(draft.pocketChoice, label);
+      expect(option, findsNothing);
       expect(draft.total, label == 'Có' ? 350000 : 310000);
     }
   });

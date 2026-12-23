@@ -57,6 +57,12 @@ void main() {
       for (final name in charmNames) {
         expect(find.text(name), findsOneWidget);
       }
+      final cells = charmNames
+          .map((name) => t.getRect(find.byKey(ValueKey(name))))
+          .toList();
+      expect(cells[0].top, cells[1].top);
+      expect(cells[0].right, lessThan(cells[1].left));
+      expect(cells[2].top, greaterThanOrEqualTo(cells[0].bottom));
       expect(d.charm, isFalse);
       expect(d.total, price);
       await tap('Thêm móc khóa');

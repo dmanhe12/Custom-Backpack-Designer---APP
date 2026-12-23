@@ -110,7 +110,7 @@ class _PartMenuState extends State<PartMenu> {
               child: LayoutBuilder(
                 builder: (context, c) {
                   final columns =
-                      c.maxWidth < 275 ||
+                      c.maxWidth < 252 ||
                           MediaQuery.textScalerOf(context).scale(14) > 19
                       ? 1
                       : 2;
@@ -121,26 +121,36 @@ class _PartMenuState extends State<PartMenu> {
                     children: [
                       for (final item in widget.items)
                         SizedBox(
+                          key: ValueKey(item.name),
                           width: width,
                           child: Material(
                             color: item.name == value
                                 ? scheme.primaryContainer
                                 : scheme.surfaceContainerLow,
-                            borderRadius: BorderRadius.circular(10),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              side: item.name == value
+                                  ? BorderSide(color: scheme.primary)
+                                  : BorderSide.none,
+                            ),
+                            clipBehavior: Clip.antiAlias,
                             child: Semantics(
                               button: true,
                               selected: item.name == value,
                               child: InkWell(
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(8),
                                 onTap: () {
                                   setState(() => open = false);
                                   item.select();
                                 },
                                 child: Padding(
-                                  padding: const EdgeInsets.all(7),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 7,
+                                    horizontal: 6,
+                                  ),
                                   child: Row(
                                     children: [
-                                      thumbnail(item, 38),
+                                      thumbnail(item, 34),
                                       const SizedBox(width: 6),
                                       Expanded(
                                         child: Column(

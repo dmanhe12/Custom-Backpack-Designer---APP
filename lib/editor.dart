@@ -1421,26 +1421,27 @@ class _DesignerState extends State<Designer> {
                 ),
               ),
             if (d.mini)
-              _sectionCard(
-                title: 'Túi hông',
-                child: Wrap(
-                  spacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    for (final enabled in [false, true])
-                      ChoiceChip(
-                        label: Text(enabled ? 'Có' : 'Không'),
-                        selected: enabled == (d.pocket == miniSidePocket.name),
-                        onSelected: (_) =>
-                            pocket(enabled ? miniSidePocket.name : 'Không gắn'),
-                      ),
-                    Text(
-                      '+${money(miniSidePocket.surcharge)}',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
+              PartMenu('Túi hông', d.pocketChoice, [
+                PartChoice(
+                  'Không',
+                  () => pocket('Không gắn'),
+                  icon: Icons.block,
                 ),
-              )
+                PartChoice(
+                  'Có',
+                  () => pocket(miniSidePocket.name),
+                  price: price(miniSidePocket.surcharge),
+                  image: BagPreview(
+                    Design(
+                      'Mini',
+                      color: d.color,
+                      accentColor: 'Cát',
+                      pocket: miniSidePocket.name,
+                    ),
+                    -1.12,
+                  ),
+                ),
+              ], icon: Icons.shopping_bag_outlined)
             else
               _sectionCard(
                 title: d.swapSides
