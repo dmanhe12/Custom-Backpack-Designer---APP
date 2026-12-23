@@ -81,6 +81,33 @@ function waterproofDetail(){
  }
  return {normalMap:tile(normal),roughnessMap:tile(rough)};
 }
+let fabricMap=null,plainMap=null,fabricKey=null;
+function applyFabric(m,d,channel,base=null){
+ const synced=channel==='body'||(channel==='straps'?d.strapColor:d.accentColor)==='Đồng bộ';
+ const use=!!fabricMap&&(!d.pattern||synced);
+ const map=use?fabricMap:plainMap??base;
+ if(m.map!==map){
+   m.map=map;m.bumpMap=use&&d.pattern?null:map;
+   m.bumpScale=use||plainMap ? .016 : .05;
+   m.needsUpdate=true;
+ }
+ if(use&&d.pattern)m.color.setScalar(channel==='body'||d.model!=='Laptop'?1:.88);
+}
+
+function configureSides(n,d,place){
+  const b=d.sidePocketScale;
+  n.SideR.visible=d.pocket!=='Không gắn';n.SideL.visible=d.leftPocket!=='Không gắn';
+  n.USB.visible=d.leftPocket==='Cổng sạc USB';n.SideZipL.visible=d.leftPocket==='Túi khóa kéo';
+  n.PouchL.visible=!n.USB.visible&&!n.SideZipL.visible;
+  n.SideZip.visible=d.pocket==='Túi khóa kéo';
+  n.PouchR.visible=!n.SideZip.visible;
+  n.Flask.visible=!!d.waterBottle&&d.pocket==='Túi bình nước';
+  for(const side of [1,-1]){
+   const p=side===1?n.SideR:n.SideL,sign=d.swapSides?-side:side;
+   place(p,sign,side===1?d.pocketPos:d.leftPocketPos,b);
+  }
+}
+
 async function start(){
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'});
  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -111,13 +138,12 @@ async function start(){
  });
  const school=!!nodes.Laptop_Backpack;
  let bodyFabric,zipFabric,cotton,strapRoughness;
+ cotton=await new T.TextureLoader().loadAsync(canvasTile);
+ cotton.wrapS=cotton.wrapT=T.RepeatWrapping;
+ cotton.repeat.setScalar(school?5.9:2.55);cotton.rotation=Math.asin(.28);cotton.anisotropy=4;
  if(!school){
   // The GLB shares Pocket with bottle sleeves and Shell with the trim.
   bodyFabric=mats.Shell.clone();zipFabric=mats.Pocket.clone();
-  // Match the Flutter weave: 18 crossings per tile, roughly 46 per 12 cm.
-  cotton=await new T.TextureLoader().loadAsync(canvasTile);
-  cotton.wrapS=cotton.wrapT=T.RepeatWrapping;
-  cotton.repeat.setScalar(2.55);cotton.rotation=Math.asin(.28);cotton.anisotropy=4;
   strapRoughness=mats.Strap.roughness;
   for(const part of [nodes.Main,nodes.Pouch,nodes.VerticalPouch,nodes.SideZip,nodes.SideZipL]){
    part.traverse(o=>{
@@ -148,7 +174,7 @@ async function start(){
  }
  let update;
  if(school){
-   update=schoolViewer(root,nodes,patch);
+   update=schoolViewer(root,nodes,patch,cotton,leather,waterproof);
  }else{
  const label=patch(nodes.Pack,8.2,2.44,10.6,6.87);
  const emblem=patch(nodes.Front,5.9,5.9,-.4,3.77);
@@ -166,11 +192,7 @@ async function start(){
   // switch back to the designer finishes, which use normal/roughness maps.
   const weave=kind===0?cotton:null;
   for(const m of [bodyFabric,zipFabric,mats.Shell,mats.Pocket,mats.Strap]){
-   if(m.map!==weave){
-    m.map=m.bumpMap=weave;
-    m.bumpScale=.05;
-    m.needsUpdate=true;
-   }
+   applyFabric(m,d,m===mats.Strap?'straps':m===mats.Pocket||m===zipFabric?'accent':'body',weave);
    if(m===bodyFabric||m===zipFabric){
     Object.assign(m,kind===0?{normalMap:null,roughnessMap:null}:kind===2?leather:waterproof);
     m.roughness=[.98,.65,.68][kind];
@@ -184,17 +206,10 @@ async function start(){
   nodes.Upper.visible=['Hai tầng','Đa ngăn'].includes(d.zipperLayout);
   nodes.Vertical.visible=['Dọc nhanh','Đa ngăn'].includes(d.zipperLayout);
   nodes.Reflective.visible=!!d.reflective;nodes.BackZip.visible=!!d.backZip;nodes.Chest.visible=!!d.chestStrap;
-  nodes.SideR.visible=d.pocket!=='Không gắn';nodes.SideL.visible=d.leftPocket!=='Không gắn';
-  nodes.USB.visible=d.leftPocket==='Cổng sạc USB';nodes.SideZipL.visible=d.leftPocket==='Túi khóa kéo';
-  nodes.PouchL.visible=!nodes.USB.visible&&!nodes.SideZipL.visible;
-  nodes.SideZip.visible=d.pocket==='Túi khóa kéo';
-  nodes.PouchR.visible=!nodes.SideZip.visible;
-  nodes.Flask.visible=!!d.waterBottle&&d.pocket==='Túi bình nước';
-  for(const side of [1,-1]){
-   const p=side===1?nodes.SideR:nodes.SideL,sign=d.swapSides?-side:side;
-   p.position.set(14.48*sign,slotY(side===1?d.pocketPos:d.leftPocketPos,b),0);
+  configureSides(nodes,d,(p,sign,pos,b)=>{
+   p.position.set(14.48*sign,slotY(pos,b),0);
    p.rotation.y=sign*Math.PI/2;p.scale.setScalar(b);
-  }
+  });
   const top=d.charmPos==='Đỉnh',ch=nodes.Keychain;
   (top?nodes.Pack:nodes.Front).add(ch);
   ch.visible=!!d.charm;ch.position.set(top?-1.1:d.charmPos==='Phải'?8.3:-8.3,top?18.3:4.96,top?7.13:4.55);
@@ -232,21 +247,56 @@ async function start(){
    renderer.render(scene,cam);
   }
  };
- window.setLaptop=(v)=>{last=v;request()};
+ window.setLaptop=(v)=>{
+   last=v;
+   const key=v.design.fabricKey;
+   if(key!==fabricKey){
+     fabricKey=key;
+     fabricMap?.dispose();plainMap?.dispose();
+     fabricMap=plainMap=null;
+     function decode(bytes,printed,save){
+       if(!bytes)return;
+       const image=new Image();
+       image.onload=()=>{
+         if(key!==fabricKey)return;
+         const map=texture(image);
+         if(!printed)map.colorSpace=T.NoColorSpace;
+         map.wrapS=map.wrapT=T.MirroredRepeatWrapping;
+         if(!school)map.repeat.setScalar(.43);
+         save(map);prev='';request();
+       };
+       image.onerror=fail;
+       image.src='data:image/png;base64,'+bytes;
+     }
+     decode(v.fabricPng,!!v.design.pattern,map=>fabricMap=map);
+     decode(v.plainPng,false,map=>plainMap=map);
+     delete v.fabricPng;delete v.plainPng;
+   }
+   request();
+ };
  addEventListener('message',e=>{if(e.source===parent&&e.origin===location.origin&&typeof e.data==='string')window.setLaptop(JSON.parse(e.data))});
  addEventListener('resize',resize);resize();signal('ready');
 }
 start().catch(fail);
 
-function schoolViewer(root,n,patch,cloth){
+function schoolViewer(root,n,patch,cotton,leather,waterproof){
  root.scale.setScalar(22);
- const mint=n.Anchor_Right.position.x>.5;
- const width=n.Anchor_Right.position.x,depth=mint?.44:.348;
- const mid=n.Anchor_Right.position.z,face=mid+depth;
+ const width=n.Anchor_Right.position.x,mid=.225,face=.69;
+ const shell=[n.Body,n.Front_Pocket,n.Bottom,n.BackPanel,n.Strap_Left,n.Strap_Right,n.Side_Panels,n.Handle];
  for(const o of Object.values(n)){
    if(!o.isMesh)continue;
    o.material=o.material.clone();
-   o.material.metalness=0;o.material.roughness=.78;
+   if(o.material.name!=='Metal'){o.material.metalness=0;o.material.roughness=.78;}
+   if(!o.geometry.attributes.uv){
+     const pos=o.geometry.attributes.position, uv=new Float32Array(pos.count*2);
+     for(let i=0;i<pos.count;i++){
+       const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+       // Use one continuous projection over all sewn edges.
+       const u=x+T.MathUtils.clamp(x/width,-1,1)*(face-z)*.72;
+       uv[2*i]=.5+u;uv[2*i+1]=.5+y;
+     }
+     o.geometry.setAttribute('uv',new T.BufferAttribute(uv,2));
+   }
  }
  const cover=n.Rain_Cover;
  Object.assign(cover.material,{transparent:true,opacity:.55,depthWrite:false});
@@ -257,22 +307,21 @@ function schoolViewer(root,n,patch,cloth){
  }
  const text=decal(n.Text_Surface,.43,.099),symbol=decal(n.Sticker_Surface,.21,.21);
  const layouts={'Hai tầng':'Double','Dọc nhanh':'Vertical','Đa ngăn':'Multiple'};
- const pockets={'Túi bình nước':n.Bottle_Pocket,'Túi khóa kéo':n.Zipper_Pocket,'Túi lưới':n.Mesh_Pocket,'Cổng sạc USB':n.USB_Port};
  // Deform coincident seam vertices together, always from their bind positions.
- const center=mint?-.425:-.31;
+ const center=-.425;
  const smooth=T.MathUtils.smoothstep;
  const updates=[];
- for(const part of [n.Body,n.Front_Pocket,n.Bottom,n.BackPanel,n.Strap_Left,n.Strap_Right,n.Side_Panels]){
+ for(const part of shell){
    const g=part.geometry,p=g.attributes.position;
    const changes=[];
    for(let i=0;i<p.count;i++){
      const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
-     const front=smooth(z,mint?.625:.265,mint?.735:.445)
-       *smooth(y,mint?-.935:-.79,center-.20)*(1-smooth(y,center+.29,center+.52))
-       *(1-smooth(Math.abs(x),mint?.43:.31,mint?.55:.399));
-     const rear=smooth(-z,mint?.26:.18,mint?.52:.35)*smooth(y,-.78,-.48)*(1-smooth(y,.6,.81));
+     const front=smooth(z,.625,.735)
+       *smooth(y,-.935,center-.20)*(1-smooth(y,center+.29,center+.52))
+       *(1-smooth(Math.abs(x),.43,.55));
+     const rear=smooth(-z,.26,.52)*smooth(y,-.78,-.48)*(1-smooth(y,.6,.81));
      if(!front&&!rear)continue;
-     const axis=Math.sign(x)*(mint?.30:.248);
+     const axis=Math.sign(x)*.30;
      changes.push([i,x,y,z,front,rear*(x-axis)]);
    }
    if(!changes.length)continue;
@@ -287,7 +336,7 @@ function schoolViewer(root,n,patch,cloth){
  const multi=n.Zipper_Multiple;
  for(const child of [...multi.children])if(child.position.y<-.43)multi.remove(child);
  const third=n.Zipper_Vertical.clone();
- third.position.set(0,mint?-.352:-.33,mint?.47:.30);
+ third.position.set(0,-.352,.47);
  third.scale.set(1,.48,.48);
  multi.add(third);
  const attachments=[n.Zippers,n.Reflective_Strip].map(o=>[o,o.position.clone()]);
@@ -305,20 +354,35 @@ function schoolViewer(root,n,patch,cloth){
    }
    return a;
  }
- const shellRay=new T.Raycaster();
- const sideHits=new Map();
- function sideAt(sign,y){
-   const key=sign+':'+y;
-   if(!sideHits.has(key)){
-     shellRay.set(new T.Vector3(sign*2,y,mid),new T.Vector3(-sign,0,0));
-     const hit=shellRay.intersectObject(n.Side_Panels,false)[0];
-     sideHits.set(key,hit?Math.abs(hit.point.x):width);
+ // The laptop pockets are measured in centimetres. Rescale their UVs
+ // with the geometry so the cloth has the same density as the main panels.
+ const sides=[],scaledUVs=new Set();
+ for(const group of [n.SideL,n.SideR])group.traverse(o=>{
+   if(!o.isMesh)return;
+   if(o.material.name==='Pocket'){
+     const uv=o.geometry.attributes.uv;
+     // Both sides can refer to the same GLB geometry.
+     if(!scaledUVs.has(uv)){
+       scaledUVs.add(uv);
+       for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*.43,uv.getY(i)*.43);
+     }
+     sides.push(o);
    }
-   return sideHits.get(key);
+   if(o.material.name==='Bottle')o.material.color.setHex(0x507d92);
+   if(o.material.name==='Rubber')o.material.color.setHex(0x202833);
+   if(o.material.name==='Lining')o.material.color.setHex(0x161b23);
+ });
+ function finish(o,d,channel){
+   const m=o.material;
+   m.color.set(d[channel]);
+   const detail=d.material==='Da PU'?leather:d.material==='Chống nước'?waterproof:null;
+   applyFabric(m,d,channel,detail?null:cotton);
+   if(m.normalMap!==(detail?.normalMap??null)){
+     m.normalMap=detail?.normalMap??null;m.roughnessMap=detail?.roughnessMap??null;
+     m.normalScale.setScalar(detail===leather?1.05:.82);m.needsUpdate=true;
+   }
+   m.roughness=detail===leather ? .68 : detail ? .65 : .98;
  }
- // Sample before the parent receives the camera rotation or display scale.
- n.Side_Panels.matrixWorld.identity();
- for(const sign of [-1,1])for(const y of [.14,-.145,-.395])sideAt(sign,y);
  return d=>{
    for(const o of n.Accessories.children)o.visible=false;
    const frontDelta=resizeParts(d);
@@ -327,28 +391,25 @@ function schoolViewer(root,n,patch,cloth){
      o.visible=o.name==='Zipper_'+(layouts[d.zipperLayout]||'Basic');
      o.traverse(m=>{if(m.isMesh)m.material.color.set(d.metal)});
    }
-   for(const o of [n.Body,n.BackPanel,n.Handle,n.Front_Pocket,n.Side_Panels,n.Strap_Left,n.Strap_Right]){
-     o.material.color.set(o===n.Body||o===n.Side_Panels?d.body:o.parent===n.Straps?d.straps:d.accent);
-     o.material.roughness=d.material==='Da PU'?.36:d.material==='Chống nước'?.53:.86;
+   for(const o of shell){
+     const channel=o===n.Front_Pocket?'accent':o===n.Handle||o.parent===n.Straps?'straps':'body';
+     finish(o,d,channel);
    }
-   function place(o,side,pos){
-     if(!o)return;
-     const sign=d.swapSides?-side:side;
-     const scale=T.MathUtils.clamp(d.sidePocketScale??1,.75,1.3);
-     const y=pos==='Trên'?.14:pos==='Giữa'?-.145:-.395;
-     const usb=o===n.USB_Port,bottle=o===n.Water_Bottle;
-     o.visible=true;
-     o.position.set(sign*(sideAt(sign,y)+(usb?.01:.045)*scale),y+(bottle?.226*scale:0),mid);
-     o.scale.set((usb?-sign:sign)*scale,scale,scale*(mint?1:.86));
-     if(!usb&&!bottle)o.material.color.set(d.accent);
-   }
-   place(pockets[d.pocket],1,d.pocketPos);
-   place(pockets[d.leftPocket],-1,d.leftPocketPos);
-   if(d.waterBottle&&d.pocket==='Túi bình nước')place(n.Water_Bottle,1,d.pocketPos);
+   finish(n.Chest_Strap,d,'straps');
+   for(const o of sides)finish(o,d,'accent');
+   n.Hidden_Zipper.material.color.set(d.metal);
+   n.Socket.material.color.set(d.metal);
+   configureSides(n,d,(p,sign,pos,b)=>{
+     const scale=.036*b;
+     const y=pos==='Trên'?.37-6*scale:pos==='Giữa'?-.13:-.82+8*scale;
+     p.position.set(sign*(.615-.06*Math.abs(y)),y,mid);
+     p.rotation.y=sign*Math.PI/2;p.scale.setScalar(scale);
+   });
+   cover.scale.x=(n.SideL.visible||n.SideR.visible)?1+.22*Math.max(0,d.sidePocketScale-1):1;
    n.Chest_Strap.visible=!!d.chestStrap;n.Hidden_Zipper.visible=!!d.backZip;
    n.Reflective_Strip.visible=!!d.reflective;cover.visible=!!d.rainCover;
    n.Keychain.visible=!!d.charm;
-   if(d.charmPos==='Đỉnh')n.Keychain.position.set(0,.68,mint?.63:.56);
+   if(d.charmPos==='Đỉnh')n.Keychain.position.set(0,.68,.63);
    else {
     const p=n.Keychain.position.copy(d.charmPos==='Phải'?n.Anchor_Charm_Right.position:n.Anchor_Charm_Left.position);
     p.x*=1+.34*frontDelta;p.y+=-.07+(p.y-.07-center)*frontDelta;p.z+=.04+.087*frontDelta;

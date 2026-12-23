@@ -77,7 +77,7 @@ class _CatalogPageState extends State<CatalogPage> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('Đã thêm ${design.model} vào giỏ'),
+          content: Text('Đã thêm ${design.product.name} vào giỏ'),
           action: SnackBarAction(
             label: 'Xem giỏ',
             onPressed: () => setState(() => tab = 4),
@@ -222,7 +222,7 @@ class _CatalogPageState extends State<CatalogPage> {
                 subtitle: Text('${p.liters} lít · ${money(p.basePrice)}'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => open(
-                  Design(p.id).schoolAsset != null
+                  p.id == 'Mini' || Design(p.id).schoolAsset != null
                       ? Design(p.id)
                       : Design(
                           p.id,
@@ -239,49 +239,6 @@ class _CatalogPageState extends State<CatalogPage> {
       design,
       key: ObjectKey(design),
       onChooseModel: () => setState(() => editing = null),
-      onSwitchModel: (modelId) {
-        final switched = Design(
-          modelId,
-          id: design.id,
-          name: design.name,
-          size: design.size,
-          sizeScale: design.sizeScale,
-          frontPocketScale: design.frontPocketScale,
-          frontPocket: design.frontPocket || design.zipperLayout != 'Cơ bản',
-          sidePocketScale: design.sidePocketScale,
-          strapWidthScale: design.strapWidthScale,
-          color:
-              productById(modelId).supportedColors
-                  .any((c) => c.name == design.color)
-              ? design.color
-              : null,
-          accentColor: design.accentColor,
-          strapColor: design.strapColor,
-          zipper: design.zipper,
-          zipperLayout: design.zipperLayout,
-          material: design.material,
-          pocket: design.pocket,
-          pocketPos: design.pocketPos,
-          leftPocket: design.leftPocket,
-          leftPocketPos: design.leftPocketPos,
-          swapSides: design.swapSides,
-          charm: design.charm,
-          charmPos: design.charmPos,
-          waterBottle: design.waterBottle,
-          rainCover: design.rainCover,
-          reflective: design.reflective,
-          chestStrap: design.chestStrap,
-          backZip: design.backZip,
-          sticker: design.sticker,
-          monogram: design.monogram,
-          monogramColor: design.monogramColor,
-        );
-        setState(() {
-          editing = switched;
-          draft = switched.copy();
-        });
-        persist();
-      },
       onCart: addCart,
       onDraft: (v) {
         setState(() => draft = v.copy());
@@ -304,7 +261,7 @@ class _CatalogPageState extends State<CatalogPage> {
     final summary = formatDesignSummary(d);
     final openedSheet = await shareTextWithFallback(
       text: summary,
-      subject: d.name.isEmpty ? 'Thiết kế ${d.model}' : d.name,
+      subject: d.name.isEmpty ? 'Thiết kế ${d.product.name}' : d.name,
     );
     if (!openedSheet && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -382,11 +339,11 @@ class _CatalogPageState extends State<CatalogPage> {
           child: Icon(Icons.edit_note_rounded, color: scheme.primary),
         ),
         title: Text(
-          'Bản nháp · ${currentDraft.model}',
+          'Bản nháp · ${currentDraft.product.name}',
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         subtitle: Text(
-          'Màu ${currentDraft.color} · ${currentDraft.pocket} · ${money(currentDraft.total)}',
+          'Màu ${currentDraft.color} · ${currentDraft.pocketSummary} · ${money(currentDraft.total)}',
         ),
         trailing: FilledButton.tonal(
           onPressed: () => open(currentDraft),
@@ -590,11 +547,7 @@ class _CatalogPageState extends State<CatalogPage> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final is3D =
-        p.id == 'Laptop' ||
-        p.id == 'Thể thao' ||
-        p.id == 'Mint Green' ||
-        p.id == 'Pale Trail';
+    final is3D = p.id == 'Laptop' || p.id == 'Thể thao' || p.id == schoolModel;
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -1036,7 +989,7 @@ class _CatalogPageState extends State<CatalogPage> {
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
-                                          '${d.model} (${d.liters} lít) · ${d.color} · ${d.pocket}',
+                                          '${d.product.name} (${d.liters} lít) · ${d.color} · ${d.pocketSummary}',
                                           style: Theme.of(context)
                                               .textTheme
                                               .bodySmall
@@ -1162,7 +1115,7 @@ class Comparison extends StatelessWidget {
 
     final rows = [
       ['Hạng mục', a.name, b.name],
-      ['Mẫu', a.model, b.model],
+      ['Mẫu', a.product.name, b.product.name],
       [
         'Kích thước',
         'Size ${a.size} (${a.liters} lít)',
@@ -1172,8 +1125,13 @@ class Comparison extends StatelessWidget {
       ['Vị trí khóa', a.zipperLayout, b.zipperLayout],
       ['Màu thân', a.color, b.color],
       ['Ngăn trước', a.accentColor, b.accentColor],
-      ['Túi hông phải', a.pocket, b.pocket],
-      ['Hông trái', a.leftPocket, b.leftPocket],
+      [
+        a.mini || b.mini ? 'Túi hông' : 'Túi hông phải',
+        a.mini ? a.pocketChoice : a.pocket,
+        b.mini ? b.pocketChoice : b.pocket,
+      ],
+      if (!a.mini || !b.mini)
+        ['Hông trái', a.mini ? '—' : a.leftPocket, b.mini ? '—' : b.leftPocket],
       ['Phụ kiện', a.accessorySummary, b.accessorySummary],
       for (final k in {...mapA.keys, ...mapB.keys})
         [k, money(mapA[k] ?? 0), money(mapB[k] ?? 0)],
@@ -1219,7 +1177,7 @@ class Comparison extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                           Text(
-                            '${item.model} · ${money(item.total)}',
+                            '${item.product.name} · ${money(item.total)}',
                             style: TextStyle(
                               color: Theme.of(context).colorScheme.primary,
                               fontWeight: FontWeight.w600,

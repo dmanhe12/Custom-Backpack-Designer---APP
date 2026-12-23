@@ -4,6 +4,7 @@ import 'dart:js_interop_unsafe';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:web/web.dart' as web;
+import 'studio_fabric.dart';
 
 class StudioSurface extends StatefulWidget {
   const StudioSurface(
@@ -75,12 +76,26 @@ class StudioSurfaceState extends State<StudioSurface> {
         .toDart;
   }
 
-  void send() {
-    if (ready && !failed) {
-      frame?.contentWindow?.postMessage(
-        widget.payload.toJS,
-        web.window.location.origin.toJS,
-      );
+  final fabric = StudioFabric();
+  bool sending = false;
+  Future<void> send() async {
+    if (!ready || failed || sending) return;
+    sending = true;
+    try {
+      while (mounted && !failed) {
+        final value = widget.payload;
+        final message = await fabric.prepare(value);
+        if (!mounted) break;
+        frame?.contentWindow?.postMessage(
+          message.toJS,
+          web.window.location.origin.toJS,
+        );
+        if (value == widget.payload) break;
+      }
+    } catch (_) {
+      fallback();
+    } finally {
+      sending = false;
     }
   }
 

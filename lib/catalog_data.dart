@@ -16,9 +16,11 @@ class ColorOption {
   const ColorOption({
     required this.name,
     required this.color,
+    this.pattern,
     this.surcharge = 0,
   });
 
+  final String? pattern;
   final String name;
   final Color color;
   final int surcharge;
@@ -26,6 +28,7 @@ class ColorOption {
   Map<String, dynamic> toJson() => {
     'name': name,
     'hex': color.toARGB32(),
+    if (pattern != null) 'pattern': pattern,
     'surcharge': surcharge,
   };
 }
@@ -189,8 +192,11 @@ class BackpackProduct {
     orElse: () => supportedPockets.first,
   );
 
-  List<PocketOption> get supportedLeftPockets =>
-      id == 'Laptop' ? laptopLeftPockets : defaultLeftPockets;
+  List<PocketOption> get supportedLeftPockets => switch (id) {
+    'Mini' => const [],
+    'Laptop' || schoolModel => laptopLeftPockets,
+    _ => defaultLeftPockets,
+  };
 
   PocketOption leftPocketByName(String name) => supportedLeftPockets.firstWhere(
     (p) => p.name == name,
@@ -215,7 +221,9 @@ class BackpackProduct {
     'defaultColor': defaultColor,
     'supportedColors': supportedColors.map((c) => c.toJson()).toList(),
     'supportedPockets': supportedPockets.map((p) => p.toJson()).toList(),
-    'supportedLeftPockets': supportedLeftPockets.map((p) => p.toJson()).toList(),
+    'supportedLeftPockets': supportedLeftPockets
+        .map((p) => p.toJson())
+        .toList(),
     'supportedAccessories': supportedAccessories
         .map((a) => a.toJson())
         .toList(),
@@ -233,6 +241,12 @@ const List<ColorOption> defaultColors = [
   ColorOption(name: 'Kem', color: Color(0xffe2dac6)),
   ColorOption(name: 'Xanh đá', color: Color(0xff5b87a3)),
   ColorOption(name: 'Tím than', color: Color(0xff4c3d5e)),
+  ColorOption(name: 'Chấm bi nâu', color: Color(0xff402922), pattern: 'dots'),
+  ColorOption(name: 'Caro rêu', color: Color(0xff61644a), pattern: 'forest'),
+  ColorOption(name: 'Caro xanh', color: Color(0xff425875), pattern: 'denim'),
+  ColorOption(name: 'Caro đỏ', color: Color(0xff913c36), pattern: 'gingham'),
+  ColorOption(name: 'Rằn ri', color: Color(0xff39382b), pattern: 'camo'),
+  ColorOption(name: 'Sọc đỏ kem', color: Color(0xffa94b46), pattern: 'stripes'),
 ];
 
 const List<ColorOption> defaultAccentColors = [
@@ -295,6 +309,19 @@ const List<MaterialOption> defaultMaterials = [
     description: 'Vải bố lì bền bỉ, nhẹ và dễ phối màu hằng ngày.',
   ),
   MaterialOption(
+    name: 'Nhung tăm',
+    surcharge: 0,
+    specular: .025,
+    description: 'Vải mềm có gân dọc nhỏ, dùng được với màu trơn và họa tiết.',
+  ),
+  MaterialOption(
+    name: 'Da lộn',
+    surcharge: 0,
+    specular: .01,
+    description:
+        'Bề mặt lì, mềm mịn với lớp lông ngắn, có thể phối màu và họa tiết.',
+  ),
+  MaterialOption(
     name: 'Chống nước',
     surcharge: 50000,
     specular: 0.28,
@@ -335,6 +362,14 @@ const List<SizeOption> defaultSizes = [
   ),
 ];
 
+const _sidePocketPrice = 40000;
+
+const miniSidePocket = PocketOption(
+  name: 'Túi hông',
+  slot: AttachSlot.rightSide,
+  surcharge: _sidePocketPrice,
+);
+
 const List<PocketOption> defaultPockets = [
   PocketOption(
     name: 'Không gắn',
@@ -344,7 +379,7 @@ const List<PocketOption> defaultPockets = [
   PocketOption(
     name: 'Túi bình nước',
     slot: AttachSlot.rightSide,
-    surcharge: 40000,
+    surcharge: _sidePocketPrice,
     description: 'Gắn ở hông phải, vừa bình nước 500–750 ml.',
   ),
   PocketOption(
@@ -413,21 +448,15 @@ const List<StickerOption> defaultStickers = [
   StickerOption(name: 'Kim cương', symbol: '◆', surcharge: 20000),
 ];
 
-const List<AccessoryOption> defaultAccessories = [
-  AccessoryOption(
-    id: 'charm',
-    name: 'Móc khóa',
-    slot: AttachSlot.frontLower,
-    surcharge: 25000,
-    description: 'Móc trang trí gắn ở mặt trước túi phụ.',
-  ),
-  AccessoryOption(
-    id: 'waterBottle',
-    name: 'Bình nước',
-    slot: AttachSlot.rightSide,
-    surcharge: 45000,
-    description: 'Bình nước gắn vào túi bình nước bên hông.',
-  ),
+const _charm = AccessoryOption(
+  id: 'charm',
+  name: 'Móc khóa',
+  slot: AttachSlot.frontLower,
+  surcharge: 25000,
+  description: 'Móc trang trí gắn ở mặt trước túi phụ.',
+);
+
+const _sharedAccessories = [
   AccessoryOption(
     id: 'rainCover',
     name: 'Áo trùm mưa',
@@ -456,6 +485,18 @@ const List<AccessoryOption> defaultAccessories = [
     surcharge: 35000,
     description: 'Ngăn khóa kéo ẩn ở mặt lưng đựng ví, hộ chiếu an toàn.',
   ),
+];
+
+const List<AccessoryOption> defaultAccessories = [
+  _charm,
+  AccessoryOption(
+    id: 'waterBottle',
+    name: 'Bình nước',
+    slot: AttachSlot.rightSide,
+    surcharge: 45000,
+    description: 'Bình nước gắn vào túi bình nước bên hông.',
+  ),
+  ..._sharedAccessories,
 ];
 
 MaterialOption materialByName(String name) => defaultMaterials.firstWhere(
@@ -501,6 +542,13 @@ StickerOption stickerByName(String name) => defaultStickers.firstWhere(
 );
 
 /// Danh mục sản phẩm chuẩn của cửa hàng.
+const schoolModel = 'Balo học đường';
+
+String canonicalModel(String id) => switch (id) {
+  'Mint Green' || 'Pale Trail' => schoolModel,
+  _ => id,
+};
+
 const schoolColors = [
   ColorOption(name: 'Bạc hà', color: Color(0xff81c6aa)),
   ...defaultColors,
@@ -550,17 +598,20 @@ const List<BackpackProduct> catalogProducts = [
   ),
   BackpackProduct(
     id: 'Mini',
-    name: 'Mini',
+    name: 'Balo Mini',
     category: 'Đi học',
-    tagline: 'Balo mini dáng thấp',
+    tagline: 'Balo mini dáng vòm',
     description: 'Thân gọn cho buổi học ngắn và những chuyến đi quanh phố.',
     liters: 12,
     basePrice: 310000,
-    defaultColor: 'Gạch',
-    previewBgColor: Color(0xfff4ddd5),
+    defaultColor: 'Kem',
+    previewBgColor: Color(0xffede3d6),
     supportedColors: defaultColors,
-    supportedPockets: defaultPockets,
-    supportedAccessories: defaultAccessories,
+    supportedPockets: [
+      PocketOption(name: 'Không gắn', surcharge: 0),
+      miniSidePocket,
+    ],
+    supportedAccessories: [_charm, ..._sharedAccessories],
   ),
   BackpackProduct(
     id: 'Metro',
@@ -605,8 +656,8 @@ const List<BackpackProduct> catalogProducts = [
     supportedAccessories: defaultAccessories,
   ),
   BackpackProduct(
-    id: 'Mint Green',
-    name: 'Mint Green',
+    id: schoolModel,
+    name: schoolModel,
     category: 'Đi học',
     tagline: 'Balo đi học · 3D',
     description: 'Dáng bo tròn với túi trước nổi và quai đeo cong.',
@@ -618,23 +669,9 @@ const List<BackpackProduct> catalogProducts = [
     supportedPockets: defaultPockets,
     supportedAccessories: defaultAccessories,
   ),
-  BackpackProduct(
-    id: 'Pale Trail',
-    name: 'Pale Trail',
-    category: 'Đi học',
-    tagline: 'Balo đi học · 3D',
-    description: 'Thân thuôn cao, tay xách nổi và hai túi hông ôm sát.',
-    liters: 22,
-    basePrice: 450000,
-    defaultColor: 'Cát',
-    previewBgColor: Color(0xfff3e8d6),
-    supportedColors: defaultColors,
-    supportedPockets: defaultPockets,
-    supportedAccessories: defaultAccessories,
-  ),
 ];
 
 BackpackProduct productById(String modelId) => catalogProducts.firstWhere(
-  (p) => p.id == modelId,
+  (p) => p.id == canonicalModel(modelId),
   orElse: () => catalogProducts.first,
 );

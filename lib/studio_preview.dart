@@ -24,7 +24,9 @@ class StudioPreview extends StatelessWidget {
 
   static String encode(Design d, double angle, double pitch) {
     final body = d.product.colorByName(d.color).color;
-    final dark = Color.lerp(body, Colors.black, .35)!;
+    final synced = d.schoolAsset != null
+        ? body
+        : Color.lerp(body, Colors.black, .35)!;
     int rgb(Color c) => c.toARGB32() & 0xffffff;
     final ink = rgb(monogramColorByName(d.monogramColor).color);
     final options = d.toJson()
@@ -35,16 +37,18 @@ class StudioPreview extends StatelessWidget {
       'pitch': pitch,
       'design': {
         ...options,
+        if (d.customFabric) 'fabricKey': '${d.material}:${d.pattern}',
+        if (d.pattern != null) 'pattern': d.pattern,
         'sizeScale': d.effectiveScale,
         'body': rgb(body),
         'accent': rgb(
           d.accentColor == 'Đồng bộ'
-              ? dark
+              ? synced
               : accentColorByName(d.accentColor).color,
         ),
         'straps': rgb(
           d.strapColor == 'Đồng bộ'
-              ? dark
+              ? synced
               : strapColorByName(d.strapColor).color,
         ),
         'metal': rgb(zipperByName(d.zipper).color),

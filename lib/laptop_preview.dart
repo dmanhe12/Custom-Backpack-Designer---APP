@@ -47,6 +47,37 @@ class _Mesh {
 
   final _finishUV = <String, Float32List>{};
   Float32List finishUV(Design d) {
+    if (d.customFabric) {
+      final accent = d.pattern == null || d.accentColor == 'Đồng bộ';
+      final straps = d.pattern == null || d.strapColor == 'Đồng bộ';
+      return _finishUV.putIfAbsent(
+        'print-$accent-$straps',
+        () => _weaveCoordinates(
+          parts: {
+            'Body',
+            'Bottom',
+            'BackPanel',
+            if (accent) ...[
+              'Front',
+              'Front_Pocket',
+              'Bottle_Pocket',
+              'Pouch_Sleeve',
+              'PocketR',
+              'PocketL',
+            ],
+            if (straps) ...[
+              'Strap_L',
+              'Strap_R',
+              'Strap_Left',
+              'Strap_Right',
+              'Handle',
+            ],
+          },
+          texelsPerUnit: 820,
+          upright: true,
+        ),
+      );
+    }
     final zip = d.pocket == 'Túi khóa kéo';
     return _finishUV.putIfAbsent(
       '${d.material}-$zip',
@@ -67,6 +98,7 @@ class _Mesh {
   Float32List _weaveCoordinates({
     Set<String> parts = fabricParts,
     double texelsPerUnit = 2050.0,
+    bool upright = false,
   }) {
     final length = vertices.length ~/ 3;
     final uv = Float32List(length)..fillRange(0, length, 5.5);
@@ -97,8 +129,12 @@ class _Mesh {
           _ => z,
         };
         // Cut the cloth slightly on the bias, independent of the camera.
-        uv[i * 2] = (u * .96 + v * .28) * texelsPerUnit;
-        uv[i * 2 + 1] = (v * .96 - u * .28) * texelsPerUnit;
+        uv[i * 2] = upright
+            ? 256 + u * texelsPerUnit
+            : (u * .96 + v * .28) * texelsPerUnit;
+        uv[i * 2 + 1] = upright
+            ? 256 - v * texelsPerUnit
+            : (v * .96 - u * .28) * texelsPerUnit;
       }
     }
     return uv;
@@ -116,18 +152,29 @@ class LaptopPreview extends StatelessWidget {
   final Design design;
   final Widget fallback;
   final double angle, pitch;
+  static final _mini = rootBundle
+      .load('assets/models/mini.mesh')
+      .then(_Mesh.new);
+  static Future<_Mesh> _meshFor(Design d) => d.mini
+      ? _mini
+      : d.sport
+      ? _sport
+      : _asset;
   static final _sport = rootBundle
       .load('assets/models/sport.mesh')
       .then(_Mesh.new);
-  static Future<CustomPainter> painterFor(Design d, double angle) async =>
-      _LaptopPainter(
-        await (d.sport ? _sport : _asset),
-        angle,
-        0,
-        d.copy(),
-        d.effectiveScale,
-        await bagTexture(d.material),
-      );
+  static Future<CustomPainter> painterFor(
+    Design d,
+    double angle, {
+    double pitch = 0,
+  }) async => _LaptopPainter(
+    await _meshFor(d),
+    angle,
+    pitch,
+    d.copy(),
+    d.effectiveScale,
+    await bagTexture(d.material, d.pattern),
+  );
 
   static final _asset = rootBundle
       .load('assets/models/laptop.mesh')
@@ -135,13 +182,13 @@ class LaptopPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FutureBuilder<_Mesh>(
     key: ValueKey(design.model),
-    future: design.sport ? _sport : _asset,
+    future: _meshFor(design),
     builder: (context, s) {
       if (s.hasError) return fallback;
       if (!s.hasData) return const Center(child: CircularProgressIndicator());
       return FutureBuilder<ui.Image?>(
-        key: ValueKey(design.material),
-        future: bagTexture(design.material),
+        key: ValueKey((design.material, design.pattern)),
+        future: bagTexture(design.material, design.pattern),
         builder: (_, tile) => CustomPaint(
           size: Size.infinite,
           painter: _LaptopPainter(
@@ -183,13 +230,14 @@ class _LaptopPainter extends CustomPainter {
         st = math.sin(pitch + .1);
     final k = math.min(size.width * .78, size.height * .81) * scale;
     canvas.translate(size.width / 2, size.height * .51);
-    final body = d.product.colorByName(d.color).color;
-    final dark = Color.lerp(body, Colors.black, .35)!;
+    final printed = d.pattern != null && tile != null;
+    final body = printed ? Colors.white : d.product.colorByName(d.color).color;
+    final dark = Color.lerp(body, Colors.black, printed ? .08 : .35)!;
     final accent = d.accentColor == 'Đồng bộ'
-        ? dark
+        ? (d.mini ? body : dark)
         : accentColorByName(d.accentColor).color;
     final strap = d.strapColor == 'Đồng bộ'
-        ? dark
+        ? (d.mini ? Color.lerp(body, dark, .35)! : dark)
         : strapColorByName(d.strapColor).color;
     final zip = zipperByName(d.zipper).color;
     const trim = Color(0xff212834);
@@ -211,7 +259,11 @@ class _LaptopPainter extends CustomPainter {
       final first = range[0] as int;
       final end = first + (range[1] as int);
       final spec = glossiness < 0 ? gloss : glossiness;
-      final matte = d.material == 'Canvas' && _Mesh.fabricParts.contains(name);
+      final matte =
+          (d.material == 'Canvas' ||
+              d.material == 'Nhung tăm' ||
+              d.material == 'Da lộn') &&
+          _Mesh.fabricParts.contains(name);
       // Soften direct light on canvas without dulling the zipper or hardware.
       final diffuse = matte ? .55 : .67;
       final highlight = matte ? 3.0 : 18 + spec * 95;
@@ -225,7 +277,21 @@ class _LaptopPainter extends CustomPainter {
       };
       // Painter sorting uses triangle centers. Bias overlapping fabric toward
       // the viewer only on the side where it is sewn to the backpack.
-      final depthBias = !d.sport
+      final miniShell =
+          d.mini &&
+          const {
+            'Body',
+            'Bottom',
+            'Front_Pocket',
+            'BackPanel',
+            'Handle',
+            'Strap_Left',
+            'Strap_Right',
+            'Zipper_Front',
+            'Zipper_Left',
+            'Zipper_Right',
+          }.contains(name);
+      final depthBias = miniShell || (!d.sport && !d.mini)
           ? 0.0
           : switch (name) {
               'Front_Pocket' => .058 * c,
@@ -236,7 +302,7 @@ class _LaptopPainter extends CustomPainter {
               'Pouch_Chain' ||
               'Pouch_Slider' ||
               'Pouch_Tab' => .006 * sp * (flip ? s : -s),
-              'Bottle_Pocket' => .042 * (flip ? s : -s),
+              'Bottle_Pocket' => (d.mini ? .065 : .042) * (flip ? s : -s),
               _ => 0.0,
             };
       for (int i = first; i < end; i++) {
@@ -260,22 +326,60 @@ class _LaptopPainter extends CustomPainter {
           if (name == 'Water_Bottle') x = .264 + (x - .294) * .64;
           if (name == 'Keychain' && d.charmPos == 'Đỉnh') y += .105;
         }
-        if (frontPart) {
+        if (d.mini) {
+          if (name == 'Water_Bottle') {
+            x = .337 + (x - .373) * .47;
+            y = -.073 + (y + .073) * .75;
+          }
+          if (name == 'USB_Port') x += .038;
+          if (name == 'Keychain') {
+            if (d.charmPos == 'Đỉnh') {
+              y += .28;
+            } else {
+              x += .045 * (1 - fp);
+              y -= .018;
+            }
+          }
+          if (name == 'Zipper_Multiple' && y < -.17) y += .016;
+        }
+        // Apply the same displacement to both copies of each seam vertex.
+        if (miniShell || (d.mini && frontPart)) {
+          final t = ((-y - .123) / .112).clamp(0.0, 1.0);
+          final delta = (fp - 1) * t * t * (3 - 2 * t);
+          x += x * delta * (fp > 1 ? .34 : .68);
+          h +=
+              delta *
+              (h + .415).clamp(0.0, 1.0) *
+              ((.32 - h) / .21).clamp(0.0, 1.0) *
+              .82;
+        } else if (frontPart) {
           x *= fp;
           h = (h + .197) * fp - .197;
         }
         if (side != 0) {
           // Keep the pouch sewn to the Sport shell as its size changes.
-          final anchor = name.startsWith('Pouch_') ? .245 : side * .3;
+          final anchor = d.mini
+              ? side * .327
+              : name.startsWith('Pouch_')
+              ? .245
+              : side * .3;
           x = anchor + (x - anchor) * sp;
-          y = (y + .125) * sp - .125;
+          if (d.mini) {
+            // Follow the narrower shoulders when moving an attachment up.
+            x -= side * (height + .236) * .134;
+          }
+          final centerY = d.mini ? -.073 : -.125;
+          y = (y - centerY) * sp + centerY;
           h = (h + .236) * sp + height;
           if (flip) {
             x = -x;
             mirror[i] ^= 1;
           }
         }
-        if (name.startsWith('Strap')) {
+        if (miniShell && y > .14) {
+          final weight = ((y - .14) / .07).clamp(0.0, 1.0);
+          x += (x - (x > 0 ? .19 : -.19)) * (d.strapWidthScale - 1) * weight;
+        } else if (!d.mini && name.startsWith('Strap')) {
           final center = d.sport
               ? (name == 'Strap_Right' ? .143 : -.145)
               : (name == 'Strap_R' ? .197 : -.197);
@@ -322,24 +426,31 @@ class _LaptopPainter extends CustomPainter {
     }
 
     part('Body', body);
-    if (d.sport) {
+    if (d.sport || d.mini) {
       part('Bottom', body);
       part('BackPanel', body);
       for (final name in ['Handle', 'Strap_Left', 'Strap_Right']) {
         part(name, strap);
       }
       part('Front_Pocket', accent, frontPart: true);
-      part(
-        switch (d.zipperLayout) {
-          'Hai tầng' => 'Zipper_Double',
-          'Dọc nhanh' => 'Zipper_Vertical',
-          'Đa ngăn' => 'Zipper_Multiple',
-          _ => 'Zipper_Basic',
-        },
-        zip,
-        glossiness: .7,
-      );
-      if (d.pocket == 'Túi bình nước') {
+      if (d.mini) {
+        part('Zipper_Left', zip, glossiness: .7);
+        part('Zipper_Right', zip, glossiness: .7);
+        part('Zipper_Front', zip, frontPart: true, glossiness: .7);
+      }
+      if (!d.mini || d.zipperLayout != 'Cơ bản') {
+        part(
+          switch (d.zipperLayout) {
+            'Hai tầng' => 'Zipper_Double',
+            'Dọc nhanh' => 'Zipper_Vertical',
+            'Đa ngăn' => 'Zipper_Multiple',
+            _ => 'Zipper_Basic',
+          },
+          zip,
+          glossiness: .7,
+        );
+      }
+      if (d.pocket == 'Túi bình nước' || d.pocket == miniSidePocket.name) {
         part('Bottle_Pocket', accent, side: 1);
         if (d.waterBottle) {
           part('Water_Bottle', const Color(0xff5396af), side: 1);
@@ -370,8 +481,8 @@ class _LaptopPainter extends CustomPainter {
           'Keychain',
           const Color(0xffffae27),
           dx: switch (d.charmPos) {
-            'Phải' => .5,
-            'Đỉnh' => .25,
+            'Phải' => d.mini ? .572 : .5,
+            'Đỉnh' => d.mini ? .286 : .25,
             _ => 0.0,
           },
           dz: d.charmPos == 'Đỉnh' ? .39 : 0,
@@ -466,12 +577,12 @@ class _LaptopPainter extends CustomPainter {
     for (int i = 0; i < order.length; i++) {
       indices.setRange(i * 3, i * 3 + 3, f, order[i] * 3);
     }
-    final woven = d.material == 'Canvas';
+    final woven = d.material == 'Canvas' && !printed;
     final fabric = woven
         ? canvasWeave(k)
         : tile == null
         ? null
-        : finishShader(tile!);
+        : finishShader(tile!, mirrored: d.customFabric);
     final geometry = ui.Vertices.raw(
       ui.VertexMode.triangles,
       pos,
@@ -548,7 +659,11 @@ class _LaptopPainter extends CustomPainter {
       mark(
         d.monogram.trim().toUpperCase(),
         0,
-        d.sport ? -.266 : -.304,
+        d.mini
+            ? -.231
+            : d.sport
+            ? -.266
+            : -.304,
         d.sport ? .102 : .181,
         .17,
         .054,
@@ -556,8 +671,12 @@ class _LaptopPainter extends CustomPainter {
       );
       mark(
         stickerByName(d.sticker).symbol,
-        d.sport ? 0 : -.086 * fp,
-        d.sport ? -.28 : -.35,
+        d.sport || d.mini ? 0 : -.086 * fp,
+        d.mini
+            ? -.29
+            : d.sport
+            ? -.28
+            : -.35,
         d.sport ? -.047 : -.197,
         .105 * fp,
         .11 * fp,

@@ -7,18 +7,23 @@ import 'design.dart';
 String formatDesignSummary(Design design) {
   final breakdown = calculatePrice(design);
   final title = design.name.trim().isEmpty
-      ? 'Thiết kế ${design.model}'
+      ? 'Thiết kế ${design.product.name}'
       : design.name.trim();
 
   final buffer = StringBuffer()
     ..writeln('🎒 $title')
-    ..writeln('Mẫu cặp: ${design.model} (${design.liters} lít) · Size ${design.size}')
+    ..writeln(
+      'Mẫu cặp: ${design.product.name} (${design.liters} lít) · Size ${design.size}',
+    )
     ..writeln('Chất liệu: ${design.material}')
     ..writeln(
       'Màu sắc: Thân ${design.color} · Ngăn trước ${design.accentColor} · Quai ${design.strapColor} · Khóa ${design.zipper} (${design.zipperLayout})',
     )
-    ..writeln('Túi hông phải: ${design.pocket}')
-    ..writeln('Hông trái: ${design.leftPocket}')
+    ..writeln(
+      design.mini
+          ? design.pocketSummary
+          : 'Túi hông phải: ${design.pocket}\nHông trái: ${design.leftPocket}',
+    )
     ..writeln('Phụ kiện & Cá nhân hóa: ${design.accessorySummary}')
     ..writeln('--- Chi tiết giá ---');
 
@@ -33,17 +38,20 @@ String formatDesignSummary(Design design) {
 
 /// Tạo bản tóm tắt so sánh hai thiết kế đã lưu.
 String formatComparisonSummary(Design a, Design b) {
+  String sides(Design d) => d.mini
+      ? d.pocketSummary
+      : 'Hông phải: ${d.pocket} | Hông trái: ${d.leftPocket}';
   final cmp = comparePrices(a, b);
-  final nameA = a.name.trim().isEmpty ? a.model : a.name.trim();
-  final nameB = b.name.trim().isEmpty ? b.model : b.name.trim();
+  final nameA = a.name.trim().isEmpty ? a.product.name : a.name.trim();
+  final nameB = b.name.trim().isEmpty ? b.product.name : b.name.trim();
 
   final buffer = StringBuffer()
     ..writeln('⚖️ So sánh thiết kế balo')
     ..writeln(
-      '1) $nameA — ${a.model} (${a.liters} lít, ${a.material}) | Màu: ${a.color} | Hông phải: ${a.pocket} | Hông trái: ${a.leftPocket} | Phụ kiện: ${a.accessorySummary} | Tổng: ${money(cmp.breakdownA.totalPrice)}',
+      '1) $nameA — ${a.product.name} (${a.liters} lít, ${a.material}) | Màu: ${a.color} | ${sides(a)} | Phụ kiện: ${a.accessorySummary} | Tổng: ${money(cmp.breakdownA.totalPrice)}',
     )
     ..writeln(
-      '2) $nameB — ${b.model} (${b.liters} lít, ${b.material}) | Màu: ${b.color} | Hông phải: ${b.pocket} | Hông trái: ${b.leftPocket} | Phụ kiện: ${b.accessorySummary} | Tổng: ${money(cmp.breakdownB.totalPrice)}',
+      '2) $nameB — ${b.product.name} (${b.liters} lít, ${b.material}) | Màu: ${b.color} | ${sides(b)} | Phụ kiện: ${b.accessorySummary} | Tổng: ${money(cmp.breakdownB.totalPrice)}',
     )
     ..writeln('Chênh lệch: ${money(cmp.absoluteDiff)}');
 

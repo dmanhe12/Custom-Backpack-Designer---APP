@@ -70,8 +70,12 @@ flutter:
     - assets/poster.png
     - assets/models/laptop.mesh
     - assets/models/sport.mesh
+    - assets/models/mini.mesh
     - assets/textures/
-    - assets/laptop/
+    - assets/laptop/index.html
+    - assets/laptop/Mint.html
+    - assets/laptop/Mint.png
+    - assets/laptop/THREE-LICENSE.txt
 
   # To add assets to your application, add an assets section, like this:
   # assets:

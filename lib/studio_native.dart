@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'studio_fabric.dart';
 
 class StudioSurface extends StatefulWidget {
   const StudioSurface(
@@ -20,6 +21,7 @@ class StudioSurface extends StatefulWidget {
 }
 
 class StudioSurfaceState extends State<StudioSurface> {
+  final fabric = StudioFabric();
   WebViewController? controller;
   Timer? timeout;
   bool ready = false, failed = false, sending = false;
@@ -80,8 +82,10 @@ class StudioSurfaceState extends State<StudioSurface> {
     try {
       while (mounted && !failed) {
         final value = widget.payload;
+        final message = await fabric.prepare(value);
+        if (!mounted) return;
         await controller!.runJavaScript(
-          'window.setLaptop(JSON.parse(${jsonEncode(value)}));',
+          'window.setLaptop(JSON.parse(${jsonEncode(message)}));',
         );
         if (!mounted || value == widget.payload) break;
       }

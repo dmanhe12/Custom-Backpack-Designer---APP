@@ -100,6 +100,11 @@ class StorageService {
     final db = _db;
     if (db == null) return;
     final batch = db.batch();
+    batch.delete(
+      'catalog',
+      where: 'id IN (?, ?)',
+      whereArgs: ['Mint Green', 'Pale Trail'],
+    );
     for (final product in catalogProducts) {
       batch.insert('catalog', {
         'id': product.id,
@@ -124,6 +129,7 @@ class StorageService {
       charm: (row['charm'] as int) == 1,
       size: (extra['size'] as String?) ?? 'M',
       sizeScale: (extra['sizeScale'] as num?)?.toDouble(),
+      frontPocket: extra['frontPocket'] as bool? ?? false,
       frontPocketScale: (extra['frontPocketScale'] as num?)?.toDouble() ?? 1.0,
       sidePocketScale: (extra['sidePocketScale'] as num?)?.toDouble() ?? 1.0,
       strapWidthScale: (extra['strapWidthScale'] as num?)?.toDouble() ?? 1.0,
@@ -151,6 +157,7 @@ class StorageService {
   String _extraJson(Design d) => jsonEncode({
     'size': d.size,
     'sizeScale': d.sizeScale,
+    'frontPocket': d.frontPocket,
     'frontPocketScale': d.frontPocketScale,
     'sidePocketScale': d.sidePocketScale,
     'strapWidthScale': d.strapWidthScale,

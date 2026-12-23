@@ -24,7 +24,7 @@ void main() {
     );
   });
 
-  for (final model in ['Laptop', 'Thể thao']) {
+  for (final model in ['Laptop', 'Thể thao', 'Mini']) {
     testWidgets(
       '$model mesh loads and responds to saved options and camera changes',
       (t) async {
@@ -41,7 +41,7 @@ void main() {
           });
         }
         final key = GlobalKey();
-        final d = Design(
+        var d = Design(
           model,
           accentColor: 'Gạch',
           strapColor: 'Kem',
@@ -64,6 +64,7 @@ void main() {
           -.74,
           -.74,
           -.74,
+          if (d.mini) -.45,
           if (d.sport) ...[-1.5708, 1.5708, -1.14, 1.14, -1.5708, 1.5708],
           if (d.sport) ...[-1.5708, 1.5708, -.8, -1.5708, -1.5708],
           if (d.sport) ...[
@@ -80,7 +81,9 @@ void main() {
         ];
         for (int i = 0; i < angles.length; i++) {
           final angle = angles[i];
-          if (i == 7) {
+          if (i == 7 && d.mini) {
+            d = Design('Mini');
+          } else if (i == 7) {
             d.swapSides = false;
             d.zipperLayout = 'Cơ bản';
             d.charm = d.backZip = d.chestStrap = false;
@@ -226,7 +229,7 @@ void main() {
                 previous = y;
               }
             }
-            if (i == 7 || i == 8) {
+            if (d.sport && (i == 7 || i == 8)) {
               // Across the old pocket cut the bare fabric should shade smoothly.
               final pixels = (await im.toByteData())!;
               final centerX = i == 7 ? 148 : 212;
@@ -246,8 +249,13 @@ void main() {
             photos.add(Object.hashAll(png));
             const dir = String.fromEnvironment('SHOTS');
             if (dir.isNotEmpty) {
-              File('$dir/${model == 'Laptop' ? 'view' : 'sport'}$i.png')
-                  .writeAsBytesSync(png);
+              File(
+                '$dir/${d.mini
+                    ? 'mini'
+                    : d.laptop
+                    ? 'view'
+                    : 'sport'}$i.png',
+              ).writeAsBytesSync(png);
             }
             im.dispose();
           });

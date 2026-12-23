@@ -37,7 +37,7 @@ class Shop {
         : (await SharedPreferences.getInstance()).getString(storageKey);
     if (raw == null) return;
     final data = jsonDecode(raw);
-    favorites.addAll(List<String>.from(data['favorites']));
+    favorites.addAll(List<String>.from(data['favorites']).map(canonicalModel));
     for (final item in data['cart']) {
       cart.add(CartLine.fromJson(item));
     }
@@ -98,8 +98,9 @@ class _ShopHomeState extends State<ShopHome> {
       [
           for (final p in catalogProducts)
             for (final pocket in p.supportedPockets)
-              for (final charm in [false, true])
-                Design(p.id, pocket: pocket.name, charm: charm),
+              if (p.id != 'Mini' || pocket.isNone)
+                for (final charm in [false, true])
+                  Design(p.id, pocket: pocket.name, charm: charm),
         ].where((d) => d.total <= limit).toList()
         ..sort((a, b) => b.total.compareTo(a.total));
 
@@ -138,9 +139,7 @@ class _ShopHomeState extends State<ShopHome> {
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: dark
-                        ? _rose
-                        : _rose.withValues(alpha: 0.12),
+                    color: dark ? _rose : _rose.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
@@ -492,11 +491,7 @@ class _ShopHomeState extends State<ShopHome> {
                 }
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    mainHero,
-                    const SizedBox(height: 12),
-                    promo1,
-                  ],
+                  children: [mainHero, const SizedBox(height: 12), promo1],
                 );
               },
             ),
@@ -616,14 +611,14 @@ class _ShopHomeState extends State<ShopHome> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${pick.model} · ${pick.liters} lít',
+                            '${pick.product.name} · ${pick.liters} lít',
                             style: theme.textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.w900,
                             ),
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Màu ${pick.color} · ${pick.pocket}',
+                            'Màu ${pick.color} · ${pick.pocketSummary}',
                             style: const TextStyle(color: _muted),
                           ),
                           if (pick.charm)
@@ -809,15 +804,11 @@ class _ShopHomeState extends State<ShopHome> {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    for (final tabName in [
-                      'Tất cả',
-                      ...categoryCounts.keys,
-                    ])
+                    for (final tabName in ['Tất cả', ...categoryCounts.keys])
                       ChoiceChip(
                         label: Text(tabName),
                         selected: activeTab == tabName,
-                        onSelected: (_) =>
-                            setState(() => activeTab = tabName),
+                        onSelected: (_) => setState(() => activeTab = tabName),
                       ),
                   ],
                 ),
@@ -848,8 +839,7 @@ class _ShopHomeState extends State<ShopHome> {
                           final is3D =
                               p.id == 'Laptop' ||
                               p.id == 'Thể thao' ||
-                              p.id == 'Mint Green' ||
-                              p.id == 'Pale Trail';
+                              p.id == schoolModel;
                           return SizedBox(
                             width: cardW,
                             child: InkWell(
@@ -1309,17 +1299,19 @@ class CartPage extends StatelessWidget {
                         children: [
                           Text(
                             line.design.name.isEmpty
-                                ? line.design.model
+                                ? line.design.product.name
                                 : line.design.name,
                             style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           Text(
-                            '${line.design.model} · ${line.design.color} · ${line.design.liters} lít',
+                            '${line.design.product.name} · ${line.design.color} · ${line.design.liters} lít',
                             style: const TextStyle(color: Color(0xff6b7280)),
                           ),
                           Text(
-                            '${line.design.pocket} · ${line.design.leftPocket} · ${line.design.accessorySummary}',
+                            line.design.mini
+                                ? '${line.design.pocketSummary} · ${line.design.accessorySummary}'
+                                : '${line.design.pocket} · ${line.design.leftPocket} · ${line.design.accessorySummary}',
                             style: const TextStyle(
                               color: Color(0xff6b7280),
                               fontSize: 12,
@@ -1382,9 +1374,8 @@ class CartPage extends StatelessWidget {
             const SizedBox(height: 24),
             Text(
               'Đơn hàng mô phỏng',
-              style: Theme.of(
-                context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+              style: Theme.of(context).textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
             for (final order in shop.orders)

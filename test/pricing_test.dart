@@ -2,6 +2,27 @@ import 'package:custom_backpack_designer/design.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('School models share a catalog entry and Laptop pocket options', () {
+    final school = productById(schoolModel);
+    final laptop = productById('Laptop');
+    for (final old in ['Mint Green', 'Pale Trail']) {
+      final d = Design.fromJson({
+        'model': old,
+        'leftPocket': 'Túi khóa kéo',
+        'pocket': 'Túi khóa kéo',
+        'material': 'Da lộn',
+        'swapSides': true,
+      });
+      expect(d.model, schoolModel);
+      expect(d.product, same(school));
+      expect(d.color, old == 'Pale Trail' ? 'Cát' : 'Bạc hà');
+      expect(d.total, school.basePrice + 120000);
+      expect(d.copy().sameConfig(d), isTrue);
+      expect(d.toJson()['model'], schoolModel);
+    }
+    expect(school.supportedPockets, laptop.supportedPockets);
+    expect(school.supportedLeftPockets, laptop.supportedLeftPockets);
+  });
   group('Danh mục sản phẩm (Catalog Data)', () {
     test('Có đủ hai mẫu Campus và Laptop với thông tin giá gốc, dung tích, vị trí gắn', () {
       expect(catalogProducts.map((p) => p.id).toSet(), {
@@ -12,14 +33,20 @@ void main() {
         'Metro',
         'Trail',
         'Rolltop',
-        'Mint Green',
-        'Pale Trail',
+        schoolModel,
       });
 
       final campus = productById('Campus');
       expect(campus.liters, 18);
       expect(campus.basePrice, 390000);
-      expect(campus.supportedColors.length, 8);
+      expect(
+        campus.supportedColors.where((c) => c.pattern == null),
+        hasLength(8),
+      );
+      expect(
+        campus.supportedColors.where((c) => c.pattern != null),
+        hasLength(6),
+      );
       expect(campus.pocketByName('Túi bình nước').slot, AttachSlot.rightSide);
       expect(campus.pocketByName('Túi khóa kéo').slot, AttachSlot.rightSide);
       expect(campus.accessoryById('charm')?.slot, AttachSlot.frontLower);

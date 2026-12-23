@@ -25,7 +25,7 @@ String money(int value) {
 
 class Design {
   Design(
-    this.model, {
+    String model, {
     this.name = '',
     this.id = '',
     this.size = 'M',
@@ -55,9 +55,24 @@ class Design {
     this.sticker = 'Không gắn',
     this.monogram = '',
     this.monogramColor = 'Nâu đậm',
-  }) : material = material == 'Canvas dệt thô' ? 'Canvas' : material,
-       color = color ?? productById(model).defaultColor,
-       sizeScale = sizeScale ?? sizeByName(size).scale;
+  }) : model = canonicalModel(model),
+       material = material == 'Canvas dệt thô' ? 'Canvas' : material,
+       color =
+           color ??
+           (model == 'Pale Trail' ? 'Cát' : productById(model).defaultColor),
+       sizeScale = sizeScale ?? sizeByName(size).scale {
+    if (mini) {
+      // Older drafts used the bottle pocket name and allowed both sides.
+      pocket = pocket == 'Túi bình nước' || pocket == miniSidePocket.name
+          ? miniSidePocket.name
+          : 'Không gắn';
+      leftPocket = 'Không gắn';
+      pocketPos = leftPocketPos = 'Dưới';
+      sidePocketScale = 1;
+      swapSides = false;
+      waterBottle = false;
+    }
+  }
 
   final String model;
   String name, id, size, color, accentColor, strapColor, zipper, zipperLayout;
@@ -74,13 +89,16 @@ class Design {
       backZip;
 
   BackpackProduct get product => productById(model);
+  String? get pattern => product.colorByName(color).pattern;
+  bool get customFabric =>
+      pattern != null || material == 'Nhung tăm' || material == 'Da lộn';
+  bool get mini => model == 'Mini';
+  String get pocketChoice => pocket == miniSidePocket.name ? 'Có' : 'Không';
+  String get pocketSummary => mini ? 'Túi hông: $pocketChoice' : pocket;
+  bool get usesMesh => laptop || sport || mini;
   bool get sport => model == 'Thể thao';
   bool get laptop => model == 'Laptop';
-  String? get schoolAsset => switch (model) {
-    'Mint Green' => 'Mint',
-    'Pale Trail' => 'Trail',
-    _ => null,
-  };
+  String? get schoolAsset => model == schoolModel ? 'Mint' : null;
   bool get hasStudio => laptop || schoolAsset != null;
   double get effectiveScale => sizeScale.clamp(0.80, 1.20);
   int get liters {

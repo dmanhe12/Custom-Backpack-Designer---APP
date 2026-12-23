@@ -10,7 +10,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final shop = Shop();
     final bag = Design('Campus', charm: true);
-    shop.favorites.add('Campus');
+    shop.favorites.addAll(['Campus', 'Mint Green', 'Pale Trail']);
     shop.add(bag);
     shop.add(bag);
     bag.color = 'Navy';
@@ -21,7 +21,7 @@ void main() {
     expect(loaded.quantity, 3);
     expect(loaded.cart.length, 2);
     expect(loaded.cart.first.design.color, 'Rêu');
-    expect(loaded.favorites, contains('Campus'));
+    expect(loaded.favorites, {'Campus', schoolModel});
     expect(loaded.total, bag.total * 3);
   });
   testWidgets('Checkout from a budget suggestion', (tester) async {
@@ -88,7 +88,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Xem 9 mẫu balo'));
+    await tester.tap(find.text('Xem ${catalogProducts.length} mẫu balo'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChoiceChip, 'Dã ngoại'));
     await tester.pumpAndSettle();
@@ -106,6 +106,29 @@ void main() {
     await tester.tap(find.text('Tùy chỉnh mẫu này'));
     await tester.pumpAndSettle();
     expect(find.text('Thiết kế Rolltop'), findsOneWidget);
+    expect(find.text('Chọn dáng balo (Model)'), findsNothing);
+    expect(find.byTooltip('Chọn dáng cặp'), findsOneWidget);
+    final zoom = tester.getCenter(find.byTooltip('Thu nhỏ 3D'));
+    final download = tester.getCenter(find.text('Tải ảnh 4 mặt'));
+    expect(download.dy, closeTo(zoom.dy, 1));
+    expect(download.dx, greaterThan(zoom.dx));
+    final views = ['Mặt trước', 'Góc 3/4', 'Hông phải', 'Hông trái', 'Mặt sau'];
+    Finder button(String label) => find.widgetWithText(OutlinedButton, label);
+    await tester.ensureVisible(button(views.first));
+    await tester.pumpAndSettle();
+    final first = tester.getCenter(button(views.first));
+    expect(
+      first.dy,
+      greaterThan(tester.getCenter(find.text('Tải ảnh 4 mặt')).dy),
+    );
+    for (final label in views) {
+      final target = button(label);
+      expect(tester.getCenter(target).dy, closeTo(first.dy, 1));
+      expect(tester.getRect(target).right, lessThanOrEqualTo(360));
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+      expect(find.text(label), findsNWidgets(2));
+    }
     expect(tester.takeException(), isNull);
   });
   testWidgets(

@@ -3,6 +3,15 @@ import 'package:custom_backpack_designer/share_helper.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('Tên Balo Mini không đổi khi chọn màu khác', () {
+    final mini = Design('Mini', color: 'Navy');
+    final restored = Design.fromJson(mini.toJson());
+    expect(restored.model, 'Mini');
+    expect(restored.product.name, 'Balo Mini');
+    expect(formatDesignSummary(restored), contains('Balo Mini (12 lít)'));
+    expect(formatDesignSummary(restored), contains('Navy'));
+  });
+
   group('Chia sẻ thiết kế & đối chiếu cấu hình (Thành viên 3)', () {
     test('Bản tóm tắt chia sẻ khớp đầy đủ tên, mẫu, tùy chọn và tổng tiền', () {
       final design = Design(

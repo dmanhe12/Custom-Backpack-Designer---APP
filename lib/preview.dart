@@ -18,7 +18,8 @@ class BagPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fallback = FutureBuilder<ui.Image?>(
-      future: bagTexture(design.material),
+      key: ValueKey((design.material, design.pattern)),
+      future: bagTexture(design.material, design.pattern),
       builder: (_, snapshot) => CustomPaint(
         painter: BagPainter(
           design.copy(),
@@ -31,15 +32,38 @@ class BagPreview extends StatelessWidget {
     );
     final school = design.schoolAsset;
     if (school != null) {
-      return Image.asset(
+      final photo = Image.asset(
         'assets/laptop/$school.png',
         fit: BoxFit.contain,
-        color: design.product.colorByName(design.color).color,
+        color: design.pattern == null
+            ? design.product.colorByName(design.color).color
+            : Colors.white,
         colorBlendMode: BlendMode.modulate,
         semanticLabel: design.product.name,
       );
+      if (!design.customFabric) return photo;
+      return FutureBuilder<ui.Image?>(
+        future: bagTexture(design.material, design.pattern),
+        builder: (_, snapshot) => !snapshot.hasData
+            ? photo
+            : ShaderMask(
+                blendMode: BlendMode.modulate,
+                shaderCallback: (bounds) => ui.ImageShader(
+                  snapshot.data!,
+                  TileMode.mirror,
+                  TileMode.mirror,
+                  Matrix4.diagonal3Values(
+                    bounds.shortestSide / 800,
+                    bounds.shortestSide / 800,
+                    1,
+                  ).storage,
+                  filterQuality: FilterQuality.medium,
+                ),
+                child: photo,
+              ),
+      );
     }
-    return design.laptop || design.sport
+    return design.usesMesh
         ? LaptopPreview(design, angle, pitch: pitch, fallback: fallback)
         : fallback;
   }
@@ -64,7 +88,13 @@ class BagPainter extends CustomPainter {
       Paint()..color = const Color(0x210c2920),
     );
 
-    final woven = design.material == 'Canvas';
+    final custom = design.customFabric && tile != null;
+    final printed = custom && design.pattern != null;
+    final body = printed
+        ? Colors.white
+        : design.product.colorByName(design.color).color;
+    final dark = Color.lerp(body, Colors.black, printed ? .07 : .35)!;
+    final woven = design.material == 'Canvas' && !printed;
     final textured = woven || tile != null;
     final density =
         (tile?.width ?? 0) / (design.material == 'Da PU' ? .98 : .32);
@@ -118,7 +148,7 @@ class BagPainter extends CustomPainter {
         return values;
       }
 
-      final coated = !woven && tile != null && cloth && !canvasOnly;
+      final coated = !custom && !woven && tile != null && cloth && !canvasOnly;
       final along = coated
           ? distances(33, (j) {
               final t = 2 * math.pi * j / 32;
@@ -173,6 +203,16 @@ class BagPainter extends CustomPainter {
               ..add(point.y);
             colors.add(tint.toARGB32());
             if (!textured) continue;
+            if (custom &&
+                cloth &&
+                (!printed || color == body || color == dark)) {
+              final u = ax > ay && ax > az ? point.pz : point.px;
+              final v = ay > ax && ay > az ? point.pz : point.py;
+              texels
+                ..add(256 + u * 310)
+                ..add(256 + v * 310);
+              continue;
+            }
             if (!woven && along != null && down != null) {
               final corner = (colors.length - 1) % 4;
               texels
@@ -196,8 +236,6 @@ class BagPainter extends CustomPainter {
       }
     }
 
-    final body = design.product.colorByName(design.color).color;
-    final dark = Color.lerp(body, Colors.black, .35)!;
     final frontPocketColor = design.accentColor == 'Đồng bộ'
         ? dark
         : accentColorByName(design.accentColor).color;
@@ -573,7 +611,9 @@ class BagPainter extends CustomPainter {
     );
     final paint = Paint()..color = Colors.white;
     if (textured) {
-      paint.shader = woven ? canvasWeave(scale * 3) : finishShader(tile!);
+      paint.shader = woven
+          ? canvasWeave(scale * 3)
+          : finishShader(tile!, mirrored: custom);
     }
     canvas.drawVertices(
       geometry,
