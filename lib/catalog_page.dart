@@ -1571,7 +1571,7 @@ class Comparison extends StatelessWidget {
       ],
       if (!a.mini || !b.mini)
         ['Hông trái', a.sideSummary(true), b.sideSummary(true)],
-      ['Bên trong', a.interiorSummary, b.interiorSummary],
+      ['Ngăn trong', a.interiorSummary, b.interiorSummary],
       ['Phụ kiện', a.accessorySummary, b.accessorySummary],
       for (final k in {...mapA.keys, ...mapB.keys})
         [k, money(mapA[k] ?? 0), money(mapB[k] ?? 0)],

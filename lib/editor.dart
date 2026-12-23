@@ -1,4 +1,3 @@
-import 'pack_ui.dart';
 import 'interior.dart';
 import 'part_menu.dart';
 
@@ -42,9 +41,9 @@ enum _DragTarget { rightPocket, leftPocket, charm }
 
 class _DesignerState extends State<Designer> {
   final _studios = <String, GlobalKey<StudioSurfaceState>>{};
+  bool inside = false;
   Design get d => widget.design;
   int section = 0;
-  bool inside = false;
   double angle = -.42;
   double pitch = 0.0;
   double stageZoom = 1.0;
@@ -97,6 +96,7 @@ class _DesignerState extends State<Designer> {
     d.leftPocketPos = src.leftPocketPos;
     d.swapSides = src.swapSides;
     d.charm = src.charm;
+    d.interior = src.interior;
     d.charmId = src.charmId;
     d.charmPos = src.charmPos;
     d.waterBottle = src.waterBottle;
@@ -867,7 +867,7 @@ class _DesignerState extends State<Designer> {
           ),
         ),
       ),
-      body: LayoutBuilder(
+      body: _views(LayoutBuilder(
         builder: (context, box) {
           final wide = box.maxWidth >= 860 && box.maxHeight >= 460;
           final stageHeight = wide
@@ -1312,22 +1312,7 @@ class _DesignerState extends State<Designer> {
                 },
               ),
           ]);
-          final modes = PackTabs(
-            const ['Bên ngoài', 'Bên trong'],
-            inside ? 1 : 0,
-            (v) => setState(() => inside = v == 1),
-            solid: false,
-          );
-          final preview = inside
-              ? Container(
-                  height: stageHeight,
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: BagInterior(d),
-                )
-              : stage;
+          final preview = stage;
           final partTabs = Row(
             children: [
               for (final entry in const [
@@ -2331,11 +2316,7 @@ class _DesignerState extends State<Designer> {
               padding: const EdgeInsets.symmetric(horizontal: 14),
               child: Column(
                 children: [
-                  if (box.maxHeight > 175) ...[
-                    modes,
-                    const SizedBox(height: 8),
-                    preview,
-                  ],
+                  if (box.maxHeight > 175) preview,
                   Expanded(child: options),
                 ],
               ),
@@ -2353,8 +2334,6 @@ class _DesignerState extends State<Designer> {
                       flex: 6,
                       child: Column(
                         children: [
-                          modes,
-                          const SizedBox(height: 8),
                           preview,
                           if (!inside)
                             Flexible(
@@ -2373,9 +2352,46 @@ class _DesignerState extends State<Designer> {
             ),
           );
         },
-      ),
+      )),
     );
   }
+
+  Widget _views(Widget exterior) => Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(
+                    value: false,
+                    label: Text('Bên ngoài'),
+                    icon: Icon(Icons.view_in_ar),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    label: Text('Bên trong'),
+                    icon: Icon(Icons.dashboard_outlined),
+                  ),
+                ],
+                selected: {inside},
+                showSelectedIcon: false,
+                onSelectionChanged: (v) => setState(() => inside = v.first),
+              ),
+            ),
+          ),
+          Expanded(
+            child: inside
+                ? InteriorDesigner(
+                    d.interior,
+                    (layout) =>
+                        change(() => d.interior = List.unmodifiable(layout)),
+                  )
+                : exterior,
+          ),
+        ],
+      );
 }
 
 class _Showroom extends StatefulWidget {

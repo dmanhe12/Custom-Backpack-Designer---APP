@@ -26,25 +26,18 @@ void main() {
       await tap(find.text('Thiết kế'));
       await tap(find.text('Balo Mini'));
       await tap(find.text('Bên trong'));
-      await tap(find.byTooltip('Navy'));
-      await tap(find.text('Ngăn đệm'));
+      await tap(find.text('Túi lưới'));
       await tap(find.byTooltip('Hoàn tác'));
-      expect(
-        t.widget<SwitchListTile>(find.byType(SwitchListTile).first).value,
-        isFalse,
-      );
       await tap(find.byTooltip('Làm lại'));
       await tap(find.text('Bộ sưu tập'));
       await tap(find.text('Bản nháp'));
       await tap(find.text('Tiếp tục'));
-      await tap(find.text('Bên trong'));
-      expect(find.text('Màu lớp lót · Navy'), findsOneWidget);
       await tap(find.byTooltip('Thêm vào giỏ'));
       await tap(find.byTooltip('Giỏ hàng'));
       expect(find.text('Giỏ hàng (1)'), findsOneWidget);
       final loaded = Shop();
       await loaded.load();
-      expect(loaded.cart.single.design.interiorSummary, 'Navy · Ngăn đệm');
+      expect(loaded.cart.single.design.interior.first.type, 2);
     },
   );
   testWidgets('Profile and favorites can be edited locally', (t) async {
