@@ -1,5 +1,7 @@
 # Custom Backpack Designer — PackCraft Studio
 
+**Nhánh tai-update** · [Cài MySQL, nạp danh mục mẫu và chạy API với máy ảo Android](server/README.md). App vẫn chạy cục bộ nếu chưa bật sao lưu.
+
 Ứng dụng di động thiết kế balo theo ý thích (Đồ án chủ đề 11), xây dựng bằng **Flutter** và **Dart** cho Android, iOS và Web.
 
 ## Tính năng chính

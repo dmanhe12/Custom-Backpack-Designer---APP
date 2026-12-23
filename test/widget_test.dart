@@ -6,6 +6,69 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets(
+    'Interior options survive undo, draft restore and cart serialization',
+    (t) async {
+      SharedPreferences.setMockInitialValues({});
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(390, 850);
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      await t.pumpWidget(const MyApp());
+      await t.pumpAndSettle();
+      Future<void> tap(Finder f) async {
+        await t.ensureVisible(f);
+        await t.pumpAndSettle();
+        await t.tap(f);
+        await t.pumpAndSettle();
+      }
+
+      await tap(find.text('Thiết kế'));
+      await tap(find.text('Balo Mini'));
+      await tap(find.text('Bên trong'));
+      await tap(find.byTooltip('Navy'));
+      await tap(find.text('Ngăn đệm'));
+      await tap(find.byTooltip('Hoàn tác'));
+      expect(
+        t.widget<SwitchListTile>(find.byType(SwitchListTile).first).value,
+        isFalse,
+      );
+      await tap(find.byTooltip('Làm lại'));
+      await tap(find.text('Bộ sưu tập'));
+      await tap(find.text('Bản nháp'));
+      await tap(find.text('Tiếp tục'));
+      await tap(find.text('Bên trong'));
+      expect(find.text('Màu lớp lót · Navy'), findsOneWidget);
+      await tap(find.byTooltip('Thêm vào giỏ'));
+      await tap(find.byTooltip('Giỏ hàng'));
+      expect(find.text('Giỏ hàng (1)'), findsOneWidget);
+      final loaded = Shop();
+      await loaded.load();
+      expect(loaded.cart.single.design.interiorSummary, 'Navy · Ngăn đệm');
+    },
+  );
+  testWidgets('Profile and favorites can be edited locally', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await t.pumpWidget(const MyApp());
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Yêu thích').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Cá nhân'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Địa chỉ giao hàng'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextFormField), 'Địa chỉ thử nghiệm');
+    await t.tap(find.text('Lưu'));
+    await t.pumpAndSettle();
+    final loaded = Shop();
+    await loaded.load();
+    expect(loaded.address, 'Địa chỉ thử nghiệm');
+    expect(loaded.favorites, contains('Laptop'));
+    await t.tap(find.text('Sản phẩm yêu thích'));
+    await t.pumpAndSettle();
+    expect(find.text('Laptop · 24 lít'), findsOneWidget);
+  });
+
   test('Cart preserves custom configurations and favorites', () async {
     SharedPreferences.setMockInitialValues({});
     final shop = Shop();
@@ -54,7 +117,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Tự thiết kế'));
+    await tester.tap(find.text('Thiết kế'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Urban Patchwork'));
     await tester.pumpAndSettle();
@@ -90,7 +153,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Xem ${catalogProducts.length} mẫu balo'));
+    await tester.tap(find.text('Cửa hàng'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChoiceChip, 'Dã ngoại'));
     await tester.pumpAndSettle();
@@ -101,9 +164,7 @@ void main() {
     expect(find.text('Sunbeam Adventure · 30 lít'), findsNothing);
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
-    await tester.dragFrom(const Offset(150, 680), const Offset(0, -440));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Xem mẫu'));
+    await tester.tap(find.text('Rolltop · 26 lít'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tùy chỉnh mẫu này'));
     await tester.pumpAndSettle();
@@ -153,8 +214,9 @@ void main() {
       }
 
       await restart();
-      await tap('Tự thiết kế');
+      await tap('Thiết kế');
       await tap('Urban Patchwork');
+      await tap('Túi hông');
       await tap('Bỏ túi phải và màu nhấn');
       expect(find.text('Tải ảnh 4 mặt'), findsOneWidget);
       await tap('Chọn loại túi');
@@ -164,15 +226,16 @@ void main() {
       await tap('Thay túi');
       expect(find.text('450.000 đ'), findsOneWidget);
       await restart();
-      await tap('Tự thiết kế');
+      await tap('Thiết kế');
       await tap('Tiếp tục');
       expect(find.text('450.000 đ'), findsOneWidget);
       await tap('Lưu thiết kế');
       await tap('Lưu');
       await tap('Cửa hàng');
-      await tap('Tự thiết kế');
+      await tap('Thiết kế');
       await tester.tap(find.text('Laptop'));
       await tester.pumpAndSettle();
+      await tap('Túi hông');
       await tap('Bỏ túi phải và màu nhấn');
       await tap('Lưu thiết kế');
       await tap('Lưu');

@@ -39,6 +39,9 @@ class Design {
     this.id = '',
     this.size = 'M',
     double? sizeScale,
+    this.lining = 'Kem',
+    this.sleeve = false,
+    this.innerZip = false,
     this.casePosition = 'Không gắn',
     this.frontPosition = 'Giữa',
     this.frontPocketScale = 1.0,
@@ -94,6 +97,13 @@ class Design {
   }
 
   int charmId;
+  String lining;
+  bool sleeve, innerZip;
+  String get interiorSummary => [
+    lining,
+    if (sleeve) 'Ngăn đệm',
+    if (innerZip) 'Túi khóa kéo',
+  ].join(' · ');
   String casePosition;
   String frontPosition;
   double get frontShift => switch (frontPosition) {
@@ -177,6 +187,9 @@ class Design {
       rightTint == other.rightTint &&
       leftPocketScale == other.leftPocketScale &&
       rightPocketScale == other.rightPocketScale &&
+      lining == other.lining &&
+      sleeve == other.sleeve &&
+      innerZip == other.innerZip &&
       casePosition == other.casePosition &&
       frontPosition == other.frontPosition &&
       model == other.model &&
@@ -215,6 +228,9 @@ class Design {
     'id': id,
     'size': size,
     'sizeScale': sizeScale,
+    'lining': lining,
+    'sleeve': sleeve,
+    'innerZip': innerZip,
     'casePosition': casePosition,
     'frontPosition': frontPosition,
     'frontPocketScale': frontPocketScale,
@@ -256,6 +272,9 @@ class Design {
     size: (m['size'] as String?) ?? 'M',
     sizeScale: (m['sizeScale'] as num?)?.toDouble(),
     frontPocket: m['frontPocket'] as bool? ?? true,
+    lining: m['lining'] ?? 'Kem',
+    sleeve: m['sleeve'] ?? false,
+    innerZip: m['innerZip'] ?? false,
     casePosition: m['casePosition'] as String? ?? 'Không gắn',
     frontPosition: m['frontPosition'] as String? ?? 'Giữa',
     frontPocketScale: (m['frontPocketScale'] as num?)?.toDouble() ?? 1.0,

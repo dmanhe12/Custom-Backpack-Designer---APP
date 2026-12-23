@@ -50,7 +50,11 @@ void main() {
     expect(find.text('Túi & cổng hông trái'), findsNothing);
     expect(draft.total, 310000);
     for (final label in ['Có', 'Không']) {
-      final menu = find.text('Túi hông');
+      if (label == 'Có') {
+        await t.tap(find.text('Túi hông'));
+        await t.pumpAndSettle();
+      }
+      final menu = find.text('Gắn túi hông');
       await t.ensureVisible(menu);
       await t.tap(menu);
       await t.pumpAndSettle();

@@ -44,6 +44,14 @@ class MaterialOption {
   final String name;
   final int surcharge;
   final double specular;
+
+  String get swatchAsset => switch (name) {
+    'Da lộn' => 'assets/textures/suede.png',
+    'Nhung tăm' => 'assets/textures/corduroy.png',
+    'Da PU' => 'assets/textures/pu.png',
+    'Canvas' => 'assets/textures/canvas.png',
+    _ => 'assets/textures/coat.png',
+  };
   final String description;
 
   Map<String, dynamic> toJson() => {

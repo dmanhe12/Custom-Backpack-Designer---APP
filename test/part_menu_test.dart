@@ -33,6 +33,8 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
+      await t.tap(find.text('Phụ kiện'));
+      await t.pumpAndSettle();
       final list = find.byKey(const ValueKey('designer-options'));
       await t.scrollUntilVisible(
         find.text('Thêm móc khóa'),

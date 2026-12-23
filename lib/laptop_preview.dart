@@ -141,6 +141,7 @@ class _Mesh {
     'Strap_L',
     'Strap_R',
     'Handle',
+    'Closure',
     'Strap_Left',
     'Strap_Right',
   };
@@ -177,6 +178,7 @@ class _Mesh {
               'Strap_Left',
               'Strap_Right',
               'Handle',
+              'Closure',
             ],
           },
           texelsPerUnit: 820,
@@ -414,11 +416,18 @@ class _LaptopPainter extends CustomPainter {
             'Handle',
             'Strap_Left',
             'Strap_Right',
+            'Closure',
+            'Buckle',
+            'Hardware',
             'Zipper_Front',
             'Zipper_Left',
             'Zipper_Right',
           }.contains(name);
-      final depthBias = miniShell || (!d.sport && !d.mini)
+      final depthBias = name == 'Closure'
+          ? .008 * c
+          : name == 'Buckle' || name == 'Hardware'
+          ? .012 * c
+          : miniShell || (!d.sport && !d.mini)
           ? 0.0
           : switch (name) {
               'Front_Pocket' => .058 * c,
@@ -592,6 +601,9 @@ class _LaptopPainter extends CustomPainter {
         part(name, strap);
       }
       part('Front_Pocket', accent, frontPart: true);
+      part('Closure', strap);
+      part('Buckle', zip, glossiness: .7);
+      part('Hardware', zip, glossiness: .7);
       if (d.mini) {
         part('Zipper_Left', zip, glossiness: .7);
         part('Zipper_Right', zip, glossiness: .7);

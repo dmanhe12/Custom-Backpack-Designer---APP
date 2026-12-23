@@ -18,13 +18,16 @@ class MyApp extends StatefulWidget {
 }
 
 class _AppState extends State<MyApp> {
-  bool dark = false;
+  bool dark =
+      Hive.isBoxOpen('packcraft') &&
+      Hive.box<String>('packcraft').get('dark') == 'true';
   @override
   Widget build(BuildContext context) {
     final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xffd51243),
-      primary: const Color(0xffd51243),
+      seedColor: const Color(0xffdf103c),
+      primary: const Color(0xffdf103c),
       surface: Colors.white,
+      onSurface: const Color(0xff1b1b21),
     );
     return MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -51,7 +54,7 @@ class _AppState extends State<MyApp> {
         ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xffd51243),
+            backgroundColor: const Color(0xffdf103c),
             foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
             shape: RoundedRectangleBorder(
@@ -82,7 +85,7 @@ class _AppState extends State<MyApp> {
                   ? FontWeight.w700
                   : FontWeight.w500,
               color: states.contains(WidgetState.selected)
-                  ? const Color(0xffd51243)
+                  ? const Color(0xffdf103c)
                   : const Color(0xff666666),
             ),
           ),
@@ -90,12 +93,19 @@ class _AppState extends State<MyApp> {
       ),
       darkTheme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xffd51243),
+          seedColor: const Color(0xffdf103c),
           brightness: Brightness.dark,
         ),
       ),
       themeMode: dark ? ThemeMode.dark : ThemeMode.light,
-      home: CatalogPage(toggleTheme: () => setState(() => dark = !dark)),
+      home: CatalogPage(
+        toggleTheme: () {
+          setState(() => dark = !dark);
+          if (Hive.isBoxOpen('packcraft')) {
+            Hive.box<String>('packcraft').put('dark', dark.toString());
+          }
+        },
+      ),
     );
   }
 }
