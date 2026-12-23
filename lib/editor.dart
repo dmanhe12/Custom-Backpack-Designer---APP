@@ -1,4 +1,5 @@
 import 'part_menu.dart';
+import 'interior.dart';
 
 import 'dart:convert';
 import 'dart:ui' as ui;
@@ -38,6 +39,7 @@ enum _DragTarget { rightPocket, leftPocket, charm }
 
 class _DesignerState extends State<Designer> {
   final _studios = <String, GlobalKey<StudioSurfaceState>>{};
+  bool inside = false;
   Design get d => widget.design;
   double angle = -.42;
   double pitch = 0.0;
@@ -88,6 +90,7 @@ class _DesignerState extends State<Designer> {
     d.leftPocketPos = src.leftPocketPos;
     d.swapSides = src.swapSides;
     d.charm = src.charm;
+    d.interior = src.interior;
     d.charmId = src.charmId;
     d.charmPos = src.charmPos;
     d.waterBottle = src.waterBottle;
@@ -809,7 +812,7 @@ class _DesignerState extends State<Designer> {
           ),
         ),
       ),
-      body: LayoutBuilder(
+      body: _views(LayoutBuilder(
         builder: (context, box) {
           final wide = box.maxWidth >= 860 && box.maxHeight >= 460;
           final stageHeight = wide
@@ -2266,9 +2269,46 @@ class _DesignerState extends State<Designer> {
             ),
           );
         },
-      ),
+      )),
     );
   }
+
+  Widget _views(Widget exterior) => Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(
+                    value: false,
+                    label: Text('Bên ngoài'),
+                    icon: Icon(Icons.view_in_ar),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    label: Text('Bên trong'),
+                    icon: Icon(Icons.dashboard_outlined),
+                  ),
+                ],
+                selected: {inside},
+                showSelectedIcon: false,
+                onSelectionChanged: (v) => setState(() => inside = v.first),
+              ),
+            ),
+          ),
+          Expanded(
+            child: inside
+                ? InteriorDesigner(
+                    d.interior,
+                    (layout) =>
+                        change(() => d.interior = List.unmodifiable(layout)),
+                  )
+                : exterior,
+          ),
+        ],
+      );
 }
 
 class _Showroom extends StatefulWidget {

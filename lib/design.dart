@@ -6,6 +6,76 @@ import 'pricing.dart';
 export 'catalog_data.dart';
 export 'pricing.dart';
 
+const pocketTypes = [
+  'Ngăn laptop',
+  'Tài liệu',
+  'Túi lưới',
+  'Túi khóa kéo',
+  'Ống bút',
+  'Điện thoại',
+];
+// Coordinates are fractions of one panel's usable lining.
+typedef InnerPocket = ({int type, int side, Rect rect});
+const defaultInterior = <InnerPocket>[
+  (type: 0, side: 0, rect: Rect.fromLTWH(.01, 0, .98, .30)),
+  (type: 1, side: 0, rect: Rect.fromLTWH(.01, .31, .73, .25)),
+  (type: 2, side: 0, rect: Rect.fromLTWH(.75, .31, .24, .25)),
+  (type: 3, side: 0, rect: Rect.fromLTWH(.01, .57, .98, .2)),
+  (type: 4, side: 0, rect: Rect.fromLTWH(.01, .78, .48, .22)),
+  (type: 5, side: 0, rect: Rect.fromLTWH(.51, .78, .48, .22)),
+  (type: 1, side: 1, rect: Rect.fromLTWH(.01, .06, .98, .68)),
+];
+List<List<num>> encodeInterior(List<InnerPocket> items) => [
+  for (final p in items)
+    [p.type, p.side, p.rect.left, p.rect.top, p.rect.width, p.rect.height],
+];
+List<InnerPocket> readInterior(dynamic value) {
+  if (value is! List) return defaultInterior;
+  final result = <InnerPocket>[];
+  if ((value.length == 4 || value.length == 6) &&
+      value.every((v) => v is! List)) {
+    for (int i = 0; i < value.length; i++) {
+      final t = value[i];
+      if (t == -1) continue;
+      final d = defaultInterior[const [1, 4, 2, 5, 0, 3][i]];
+      result.add((
+        type: t is int && t >= 0 && t < pocketTypes.length ? t : d.type,
+        side: d.side,
+        rect: d.rect,
+      ));
+    }
+  } else {
+    for (final v in value) {
+      if (v is! List ||
+          v.length != 6 ||
+          !v.every((x) => x is num && x.isFinite))
+        continue;
+      final t = v[0], side = v[1];
+      if (t is! int ||
+          t < 0 ||
+          t >= pocketTypes.length ||
+          side is! int ||
+          side < 0 ||
+          side > 1)
+        continue;
+      final r = Rect.fromLTWH(
+        v[2].toDouble(),
+        v[3].toDouble(),
+        v[4].toDouble(),
+        v[5].toDouble(),
+      );
+      if (r.left >= 0 &&
+          r.top >= 0 &&
+          r.width >= .15 &&
+          r.height >= .09 &&
+          r.right <= 1.000001 &&
+          r.bottom <= 1.000001)
+        result.add((type: t, side: side, rect: r));
+    }
+  }
+  return List.unmodifiable(result);
+}
+
 final Map<String, Color> colors = {
   for (final c in schoolColors) c.name: c.color,
 };
@@ -61,6 +131,7 @@ class Design {
     this.leftPocketPos = 'Dưới',
     this.swapSides = false,
     this.charm = false,
+    this.interior = defaultInterior,
     this.charmId = 0,
     this.charmPos = 'Trái',
     this.waterBottle = false,
@@ -93,6 +164,24 @@ class Design {
     }
   }
 
+  List<InnerPocket> interior;
+  String get interiorSummary => interior.isEmpty
+      ? 'Trống'
+      : [
+          for (final p in interior)
+            (p.side == 0 ? 'Trái' : 'Phải') +
+                ' · ' +
+                pocketTypes[p.type] +
+                ' ' +
+                (p.rect.width * 100).round().toString() +
+                '×' +
+                (p.rect.height * 100).round().toString() +
+                '% @ ' +
+                (p.rect.left * 100).round().toString() +
+                ',' +
+                (p.rect.top * 100).round().toString() +
+                '%',
+        ].join(' / ');
   int charmId;
   String casePosition;
   String frontPosition;
@@ -173,6 +262,8 @@ class Design {
   }
 
   bool sameConfig(Design other) =>
+      interior.length == other.interior.length &&
+      interior.asMap().entries.every((e) => other.interior[e.key] == e.value) &&
       leftTint == other.leftTint &&
       rightTint == other.rightTint &&
       leftPocketScale == other.leftPocketScale &&
@@ -237,6 +328,7 @@ class Design {
     'leftPocketPos': leftPocketPos,
     'swapSides': swapSides,
     'charm': charm,
+    'interior': encodeInterior(interior),
     'charmId': charmId,
     'charmPos': charmPos,
     'waterBottle': waterBottle,
@@ -276,6 +368,7 @@ class Design {
     leftPocket: (m['leftPocket'] as String?) ?? 'Không gắn',
     leftPocketPos: (m['leftPocketPos'] as String?) ?? 'Dưới',
     swapSides: (m['swapSides'] as bool?) ?? false,
+    interior: readInterior(m["interior"]),
     charmId: readCharmId(m['charmId']),
     charm: (m['charm'] as bool?) ?? false,
     charmPos: (m['charmPos'] as String?) ?? 'Trái',

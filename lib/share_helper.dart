@@ -27,6 +27,7 @@ String formatDesignSummary(Design design) {
           ? design.pocketSummary
           : 'Túi hông phải: ${design.sideSummary(false)}\nHông trái: ${design.sideSummary(true)}',
     )
+    ..writeln('Ngăn trong: ' + design.interiorSummary)
     ..writeln('Phụ kiện & Cá nhân hóa: ${design.accessorySummary}')
     ..writeln('--- Chi tiết giá ---');
 
@@ -51,10 +52,10 @@ String formatComparisonSummary(Design a, Design b) {
   final buffer = StringBuffer()
     ..writeln('⚖️ So sánh thiết kế balo')
     ..writeln(
-      '1) $nameA — ${a.product.name} (${a.liters} lít, ${a.material}) | Màu: ${a.color} | ${sides(a)} | Phụ kiện: ${a.accessorySummary} | Tổng: ${money(cmp.breakdownA.totalPrice)}',
+      '1) $nameA — ${a.product.name} (${a.liters} lít, ${a.material}) | Màu: ${a.color} | ${sides(a)} | Phụ kiện: ${a.accessorySummary} | Ngăn trong: ${a.interiorSummary} | Tổng: ${money(cmp.breakdownA.totalPrice)}',
     )
     ..writeln(
-      '2) $nameB — ${b.product.name} (${b.liters} lít, ${b.material}) | Màu: ${b.color} | ${sides(b)} | Phụ kiện: ${b.accessorySummary} | Tổng: ${money(cmp.breakdownB.totalPrice)}',
+      '2) $nameB — ${b.product.name} (${b.liters} lít, ${b.material}) | Màu: ${b.color} | ${sides(b)} | Phụ kiện: ${b.accessorySummary} | Ngăn trong: ${b.interiorSummary} | Tổng: ${money(cmp.breakdownB.totalPrice)}',
     )
     ..writeln('Chênh lệch: ${money(cmp.absoluteDiff)}');
 
