@@ -27,6 +27,8 @@ class StudioPreview extends StatelessWidget {
     final dark = Color.lerp(body, Colors.black, .35)!;
     int rgb(Color c) => c.toARGB32() & 0xffffff;
     final ink = rgb(monogramColorByName(d.monogramColor).color);
+    int tint(String name) =>
+        rgb(name == 'Đồng bộ' ? dark : accentColorByName(name).color);
     final options = d.toJson()
       ..remove('name')
       ..remove('id');
@@ -36,6 +38,11 @@ class StudioPreview extends StatelessWidget {
       'design': {
         ...options,
         'sizeScale': d.effectiveScale,
+        'frontShift': d.frontShift,
+        'leftRGB': tint(d.leftColor),
+        'rightRGB': tint(d.rightColor),
+        'leftScale': d.leftScale,
+        'rightScale': d.rightScale,
         'body': rgb(body),
         'accent': rgb(
           d.accentColor == 'Đồng bộ'
@@ -63,7 +70,9 @@ class StudioPreview extends StatelessWidget {
         encode(design, angle, pitch),
         fallback,
         key: surfaceKey ?? ValueKey(design.model),
-        asset: design.schoolAsset ?? 'index',
+        asset: design.model == 'Rolltop'
+            ? 'Rolltop'
+            : design.schoolAsset ?? 'index',
       ),
     );
   }

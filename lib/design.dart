@@ -23,6 +23,15 @@ String money(int value) {
   return '$sign$absText đ';
 }
 
+const charmNames = [
+  'Blueberry Kitty',
+  'Tamagotchi',
+  'Starry Teddy',
+  'Starry Clip',
+];
+int readCharmId(Object? value) =>
+    value is int && value >= 0 && value < charmNames.length ? value : 0;
+
 class Design {
   Design(
     this.model, {
@@ -30,8 +39,13 @@ class Design {
     this.id = '',
     this.size = 'M',
     double? sizeScale,
+    this.frontPosition = 'Giữa',
     this.frontPocketScale = 1.0,
     this.frontPocket = false,
+    this.leftTint,
+    this.rightTint,
+    this.leftPocketScale,
+    this.rightPocketScale,
     this.sidePocketScale = 1.0,
     this.strapWidthScale = 1.0,
     String? color,
@@ -46,6 +60,7 @@ class Design {
     this.leftPocketPos = 'Dưới',
     this.swapSides = false,
     this.charm = false,
+    this.charmId = 0,
     this.charmPos = 'Trái',
     this.waterBottle = false,
     this.rainCover = false,
@@ -59,6 +74,26 @@ class Design {
        color = color ?? productById(model).defaultColor,
        sizeScale = sizeScale ?? sizeByName(size).scale;
 
+  int charmId;
+  String frontPosition;
+  double get frontShift => switch (frontPosition) {
+    'Trên' => 1,
+    'Dưới' => -1,
+    _ => 0,
+  };
+  String sideSummary(bool left) {
+    final first = left == swapSides;
+    final type = first ? pocket : leftPocket;
+    if (type == 'Không gắn') return type;
+    return '$type · ${first ? pocketPos : leftPocketPos} · ${first ? rightColor : leftColor} · ${((first ? rightScale : leftScale) * 100).round()}%';
+  }
+
+  String? leftTint, rightTint;
+  double? leftPocketScale, rightPocketScale;
+  String get leftColor => leftTint ?? accentColor;
+  String get rightColor => rightTint ?? accentColor;
+  double get leftScale => leftPocketScale ?? sidePocketScale;
+  double get rightScale => rightPocketScale ?? sidePocketScale;
   final String model;
   String name, id, size, color, accentColor, strapColor, zipper, zipperLayout;
   String material, pocket, pocketPos, leftPocket, leftPocketPos, charmPos;
@@ -81,7 +116,7 @@ class Design {
     'Pale Trail' => 'Trail',
     _ => null,
   };
-  bool get hasStudio => laptop || schoolAsset != null;
+  bool get hasStudio => laptop || model == 'Rolltop' || schoolAsset != null;
   double get effectiveScale => sizeScale.clamp(0.80, 1.20);
   int get liters {
     if (size == 'S' || size == 'M' || size == 'L') {
@@ -101,7 +136,7 @@ class Design {
 
   String get accessorySummary {
     final items = <String>[
-      if (charm) 'Móc khóa',
+      if (charm) 'Móc khóa ${charmNames[charmId]} ($charmPos)',
       if (waterBottle) 'Bình nước',
       if (rainCover) 'Áo trùm mưa',
       if (reflective) 'Dải phản quang',
@@ -114,6 +149,11 @@ class Design {
   }
 
   bool sameConfig(Design other) =>
+      leftTint == other.leftTint &&
+      rightTint == other.rightTint &&
+      leftPocketScale == other.leftPocketScale &&
+      rightPocketScale == other.rightPocketScale &&
+      frontPosition == other.frontPosition &&
       model == other.model &&
       frontPocket == other.frontPocket &&
       size == other.size &&
@@ -133,6 +173,7 @@ class Design {
       leftPocketPos == other.leftPocketPos &&
       swapSides == other.swapSides &&
       charm == other.charm &&
+      (!charm || charmId == other.charmId) &&
       charmPos == other.charmPos &&
       waterBottle == other.waterBottle &&
       rainCover == other.rainCover &&
@@ -149,8 +190,13 @@ class Design {
     'id': id,
     'size': size,
     'sizeScale': sizeScale,
+    'frontPosition': frontPosition,
     'frontPocketScale': frontPocketScale,
     'frontPocket': frontPocket,
+    'leftTint': leftTint,
+    'rightTint': rightTint,
+    'leftPocketScale': leftPocketScale,
+    'rightPocketScale': rightPocketScale,
     'sidePocketScale': sidePocketScale,
     'strapWidthScale': strapWidthScale,
     'color': color,
@@ -165,6 +211,7 @@ class Design {
     'leftPocketPos': leftPocketPos,
     'swapSides': swapSides,
     'charm': charm,
+    'charmId': charmId,
     'charmPos': charmPos,
     'waterBottle': waterBottle,
     'rainCover': rainCover,
@@ -183,7 +230,12 @@ class Design {
     size: (m['size'] as String?) ?? 'M',
     sizeScale: (m['sizeScale'] as num?)?.toDouble(),
     frontPocket: m['frontPocket'] as bool? ?? true,
+    frontPosition: m['frontPosition'] as String? ?? 'Giữa',
     frontPocketScale: (m['frontPocketScale'] as num?)?.toDouble() ?? 1.0,
+    leftTint: m['leftTint'] as String?,
+    rightTint: m['rightTint'] as String?,
+    leftPocketScale: (m['leftPocketScale'] as num?)?.toDouble(),
+    rightPocketScale: (m['rightPocketScale'] as num?)?.toDouble(),
     sidePocketScale: (m['sidePocketScale'] as num?)?.toDouble() ?? 1.0,
     strapWidthScale: (m['strapWidthScale'] as num?)?.toDouble() ?? 1.0,
     color: m['color'] as String?,
@@ -197,6 +249,7 @@ class Design {
     leftPocket: (m['leftPocket'] as String?) ?? 'Không gắn',
     leftPocketPos: (m['leftPocketPos'] as String?) ?? 'Dưới',
     swapSides: (m['swapSides'] as bool?) ?? false,
+    charmId: readCharmId(m['charmId']),
     charm: (m['charm'] as bool?) ?? false,
     charmPos: (m['charmPos'] as String?) ?? 'Trái',
     waterBottle: (m['waterBottle'] as bool?) ?? false,
@@ -204,7 +257,7 @@ class Design {
     reflective: (m['reflective'] as bool?) ?? false,
     chestStrap: (m['chestStrap'] as bool?) ?? false,
     backZip: (m['backZip'] as bool?) ?? false,
-    sticker: (m['sticker'] as String?) ?? 'Không gắn',
+    sticker: stickerByName(m['sticker'] as String? ?? '').name,
     monogram: (m['monogram'] as String?) ?? '',
     monogramColor: (m['monogramColor'] as String?) ?? 'Nâu đậm',
   );

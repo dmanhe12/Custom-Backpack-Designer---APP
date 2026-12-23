@@ -1,3 +1,6 @@
+import 'part_menu.dart';
+import 'panel_images.dart';
+
 import 'dart:convert';
 import 'dart:ui' as ui;
 
@@ -12,7 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import 'compatibility.dart';
 import 'design.dart';
 import 'laptop_preview.dart';
-import 'preview.dart' show BagPainter, bagTexture;
+import 'preview.dart' show BagPainter, BagPreview;
 import 'studio_preview.dart';
 import 'share_helper.dart';
 
@@ -66,8 +69,13 @@ class _DesignerState extends State<Designer> {
   void _applySnapshot(Design src) {
     d.size = src.size;
     d.sizeScale = src.sizeScale;
+    d.frontPosition = src.frontPosition;
     d.frontPocketScale = src.frontPocketScale;
     d.frontPocket = src.frontPocket;
+    d.leftTint = src.leftTint;
+    d.rightTint = src.rightTint;
+    d.leftPocketScale = src.leftPocketScale;
+    d.rightPocketScale = src.rightPocketScale;
     d.sidePocketScale = src.sidePocketScale;
     d.strapWidthScale = src.strapWidthScale;
     d.color = src.color;
@@ -82,6 +90,7 @@ class _DesignerState extends State<Designer> {
     d.leftPocketPos = src.leftPocketPos;
     d.swapSides = src.swapSides;
     d.charm = src.charm;
+    d.charmId = src.charmId;
     d.charmPos = src.charmPos;
     d.waterBottle = src.waterBottle;
     d.rainCover = src.rainCover;
@@ -1087,27 +1096,115 @@ class _DesignerState extends State<Designer> {
             ),
           );
 
-          final controls = <Widget>[
-            if (!wide) cameraControls,
-            if (widget.onSwitchModel != null)
-              _sectionCard(
-                title: 'Chọn dáng balo (Model)',
-                child: Wrap(
+          Widget sideOptions(bool left) {
+            final right = left == d.swapSides;
+            final scale = left ? d.leftScale : d.rightScale;
+            void adjust(VoidCallback action) => change(
+              action,
+              focusPart: right ? 'Hông phải' : 'Hông trái',
+              targetAngle: right ? -1.57 : 1.57,
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 12),
+                const Text('Màu túi'),
+                Wrap(
                   spacing: 8,
-                  runSpacing: 8,
+                  runSpacing: 6,
                   children: [
-                    for (final p in catalogProducts)
+                    for (final c in defaultAccentColors)
                       ChoiceChip(
-                        label: Text('${p.name} · ${p.liters}L'),
-                        selected: d.model == p.id,
-                        onSelected: (selected) {
-                          if (selected && d.model != p.id) {
-                            widget.onSwitchModel!(p.id);
+                        avatar: c.name == 'Đồng bộ'
+                            ? const Icon(Icons.auto_awesome, size: 15)
+                            : CircleAvatar(backgroundColor: c.color),
+                        label: Text(c.name),
+                        selected: (left ? d.leftColor : d.rightColor) == c.name,
+                        onSelected: (_) => adjust(() {
+                          if (left) {
+                            d.leftTint = c.name;
+                          } else {
+                            d.rightTint = c.name;
                           }
-                        },
+                        }),
                       ),
                   ],
                 ),
+                Row(
+                  children: [
+                    Text('Kích thước ${(scale * 100).round()}%'),
+                    Expanded(
+                      child: Slider(
+                        value: scale.clamp(.75, 1.3),
+                        min: .75,
+                        max: 1.3,
+                        divisions: 11,
+                        onChanged: (value) => adjust(() {
+                          if (left) {
+                            d.leftPocketScale = value;
+                          } else {
+                            d.rightPocketScale = value;
+                          }
+                        }),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            );
+          }
+
+          String? price(int v) =>
+              v == 0 ? null : '${v > 0 ? "+" : ""}${money(v)}';
+          Widget accessory(
+            AccessoryOption a,
+            bool enabled,
+            IconData icon,
+            ValueChanged<bool> apply,
+          ) => PartMenu(a.name, enabled ? 'Đã gắn' : 'Không gắn', [
+            PartChoice('Không gắn', () => apply(false), icon: Icons.block),
+            PartChoice(
+              'Đã gắn',
+              () => apply(true),
+              icon: icon,
+              price: price(a.surcharge),
+            ),
+          ], icon: icon);
+          Widget positions(
+            String title,
+            String current,
+            ValueChanged<String> apply, {
+            bool charm = false,
+          }) => PartMenu(title, current, [
+            for (final pos
+                in charm
+                    ? const ['Trái', 'Phải', 'Đỉnh']
+                    : const ['Trên', 'Giữa', 'Dưới'])
+              PartChoice(
+                pos,
+                () => apply(pos),
+                icon: switch (pos) {
+                  'Trái' => Icons.arrow_back,
+                  'Phải' => Icons.arrow_forward,
+                  'Trên' || 'Đỉnh' => Icons.arrow_upward,
+                  'Dưới' => Icons.arrow_downward,
+                  _ => Icons.center_focus_strong,
+                },
+              ),
+          ]);
+          final controls = <Widget>[
+            if (!wide) cameraControls,
+            if (widget.onSwitchModel != null)
+              PartMenu(
+                'Chọn dáng balo',
+                '${product.name} · ${product.liters}L',
+                [
+                  for (final p in catalogProducts)
+                    PartChoice('${p.name} · ${p.liters}L', () {
+                      if (p.id != d.model) widget.onSwitchModel!(p.id);
+                    }, image: BagPreview(Design(p.id), -.35)),
+                ],
+                icon: Icons.backpack_outlined,
               ),
             Wrap(
               spacing: 8,
@@ -1140,6 +1237,7 @@ class _DesignerState extends State<Designer> {
                     }
                     d.pocket = 'Không gắn';
                     d.waterBottle = false;
+                    d.leftTint = d.rightTint = null;
                     d.accentColor = 'Đồng bộ';
                     pendingConflict = null;
                   }, focusPart: 'Thân cặp'),
@@ -1151,73 +1249,62 @@ class _DesignerState extends State<Designer> {
                 ),
               ],
             ),
-            _sectionCard(
-              title: 'Phối nhanh',
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  for (final preset in const [
-                    (
-                      'Tối giản',
-                      'Cát',
-                      'Đồng bộ',
-                      'Canvas',
-                      'Không gắn',
-                      false,
+            PartMenu('Phối nhanh', null, [
+              for (final preset in const [
+                ('Tối giản', 'Cát', 'Đồng bộ', 'Canvas', 'Không gắn', false),
+                ('Đi học', 'Navy', 'Đồng bộ', 'Canvas', 'Túi khóa kéo', true),
+                (
+                  'Cuối tuần',
+                  'Rêu',
+                  'Đồng bộ',
+                  'Canvas',
+                  'Túi bình nước',
+                  false,
+                ),
+              ])
+                PartChoice(
+                  preset.$1,
+                  () => change(
+                    () {
+                      d.color = preset.$2;
+                      d.leftTint = d.rightTint = null;
+                      d.accentColor = preset.$3;
+                      d.strapColor = 'Đồng bộ';
+                      d.zipper = 'Vàng đồng';
+                      d.material = preset.$4;
+                      d.pocket = preset.$5;
+                      if (d.schoolAsset != null) {
+                        d.frontPocket = preset.$1 != 'Tối giản';
+                        d.waterBottle = false;
+                        d.zipperLayout = 'Cơ bản';
+                        d.rainCover = false;
+                        d.backZip = false;
+                        if (!d.frontPocket) {
+                          d.sticker = 'Không gắn';
+                          d.monogram = '';
+                          _monogramCtrl.clear();
+                        }
+                      }
+                      d.leftPocket = 'Không gắn';
+                      d.charm = preset.$6;
+                      d.reflective = false;
+                      d.chestStrap = false;
+                      pendingConflict = null;
+                    },
+                    focusPart: 'Thân cặp',
+                    targetAngle: -.42,
+                  ),
+                  image: BagPreview(
+                    Design(
+                      d.model,
+                      color: preset.$2,
+                      accentColor: preset.$3,
+                      pocket: preset.$5,
                     ),
-                    (
-                      'Đi học',
-                      'Navy',
-                      'Đồng bộ',
-                      'Canvas',
-                      'Túi khóa kéo',
-                      true,
-                    ),
-                    (
-                      'Cuối tuần',
-                      'Rêu',
-                      'Đồng bộ',
-                      'Canvas',
-                      'Túi bình nước',
-                      false,
-                    ),
-                  ])
-                    ActionChip(
-                      label: Text(preset.$1),
-                      onPressed: () => change(
-                        () {
-                          d.color = preset.$2;
-                          d.accentColor = preset.$3;
-                          d.strapColor = 'Đồng bộ';
-                          d.zipper = 'Vàng đồng';
-                          d.material = preset.$4;
-                          d.pocket = preset.$5;
-                          if (d.schoolAsset != null) {
-                            d.frontPocket = preset.$1 != 'Tối giản';
-                            d.waterBottle = false;
-                            d.zipperLayout = 'Cơ bản';
-                            d.rainCover = false;
-                            d.backZip = false;
-                            if (!d.frontPocket) {
-                              d.sticker = 'Không gắn';
-                              d.monogram = '';
-                              _monogramCtrl.clear();
-                            }
-                          }
-                          d.leftPocket = 'Không gắn';
-                          d.charm = preset.$6;
-                          d.reflective = false;
-                          d.chestStrap = false;
-                          pendingConflict = null;
-                        },
-                        focusPart: 'Thân cặp',
-                        targetAngle: -.42,
-                      ),
-                    ),
-                ],
-              ),
-            ),
+                    -.35,
+                  ),
+                ),
+            ], icon: Icons.auto_awesome),
             if (pendingConflict != null)
               Card(
                 color: scheme.errorContainer,
@@ -1304,10 +1391,169 @@ class _DesignerState extends State<Designer> {
                 ),
               ),
             _sectionCard(
-              title: 'Màu thân cặp',
+              title: d.swapSides
+                  ? 'Túi hông trái (đã đổi bên)'
+                  : 'Túi hông phải',
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  PartMenu('Chọn loại túi', d.pocket, [
+                    for (final item in product.supportedPockets)
+                      PartChoice(
+                        item.name,
+                        () => pocket(item.name),
+                        price: price(item.surcharge),
+                        icon: switch (item.name) {
+                          'Túi bình nước' => Icons.local_drink_outlined,
+                          'Túi khóa kéo' => Icons.work_outline,
+                          'Túi lưới' => Icons.grid_on,
+                          'Cổng sạc USB' => Icons.usb,
+                          _ => Icons.block,
+                        },
+                      ),
+                  ], icon: Icons.shopping_bag_outlined),
+                  const SizedBox(height: 8),
+                  Text(
+                    selectedPocket.isNone
+                        ? selectedPocket.description
+                        : '${selectedPocket.description} (+${money(selectedPocket.surcharge)})',
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                  if (d.pocket != 'Không gắn') ...[
+                    const SizedBox(height: 8),
+                    positions(
+                      'Vị trí túi',
+                      d.pocketPos,
+                      (pos) => change(
+                        () => d.pocketPos = pos,
+                        focusPart: d.swapSides ? 'Hông trái' : 'Hông phải',
+                        targetAngle: d.swapSides ? 1.57 : -1.57,
+                      ),
+                    ),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        ActionChip(
+                          avatar: const Icon(Icons.open_with, size: 16),
+                          label: Text(
+                            dragTarget == _DragTarget.rightPocket
+                                ? 'Đang kéo vị trí'
+                                : 'Kéo trên 3D',
+                          ),
+                          onPressed: () =>
+                              _startDragMode(_DragTarget.rightPocket),
+                        ),
+                        ActionChip(
+                          avatar: const Icon(Icons.swap_horiz, size: 16),
+                          label: Text(
+                            d.swapSides ? 'Về hông phải' : 'Đổi sang hông trái',
+                          ),
+                          onPressed: () => change(
+                            () => d.swapSides = !d.swapSides,
+                            focusPart: d.swapSides ? 'Hông phải' : 'Hông trái',
+                            targetAngle: d.swapSides ? -1.57 : 1.57,
+                          ),
+                        ),
+                      ],
+                    ),
+                    sideOptions(false),
+                  ],
+                  if (waterBottleAccessory != null)
+                    accessory(
+                      waterBottleAccessory,
+                      d.waterBottle,
+                      Icons.local_drink_outlined,
+                      (v) => _toggleWaterBottle(v),
+                    ),
+                ],
+              ),
+            ),
+            _sectionCard(
+              title: d.swapSides
+                  ? 'Túi & cổng hông phải (đã đổi bên)'
+                  : 'Túi & cổng hông trái',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  PartMenu('Chọn loại túi', d.leftPocket, [
+                    for (final item in product.supportedLeftPockets)
+                      PartChoice(
+                        item.name,
+                        () => leftPocketSelect(item.name),
+                        price: price(item.surcharge),
+                        icon: switch (item.name) {
+                          'Túi bình nước' => Icons.local_drink_outlined,
+                          'Túi khóa kéo' => Icons.work_outline,
+                          'Túi lưới' => Icons.grid_on,
+                          'Cổng sạc USB' => Icons.usb,
+                          _ => Icons.block,
+                        },
+                      ),
+                  ], icon: Icons.shopping_bag_outlined),
+                  const SizedBox(height: 8),
+                  Text(
+                    selectedLeftPocket.isNone
+                        ? selectedLeftPocket.description
+                        : '${selectedLeftPocket.description} (+${money(selectedLeftPocket.surcharge)})',
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                  if (d.leftPocket != 'Không gắn') ...[
+                    const SizedBox(height: 8),
+                    positions(
+                      'Vị trí túi',
+                      d.leftPocketPos,
+                      (pos) => change(
+                        () => d.leftPocketPos = pos,
+                        focusPart: d.swapSides ? 'Hông phải' : 'Hông trái',
+                        targetAngle: d.swapSides ? -1.57 : 1.57,
+                      ),
+                    ),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        ActionChip(
+                          avatar: const Icon(Icons.open_with, size: 16),
+                          label: Text(
+                            dragTarget == _DragTarget.leftPocket
+                                ? 'Đang kéo vị trí'
+                                : 'Kéo trên 3D',
+                          ),
+                          onPressed: () =>
+                              _startDragMode(_DragTarget.leftPocket),
+                        ),
+                        ActionChip(
+                          avatar: const Icon(Icons.swap_horiz, size: 16),
+                          label: Text(
+                            d.swapSides ? 'Về hông trái' : 'Đổi sang hông phải',
+                          ),
+                          onPressed: () => change(
+                            () => d.swapSides = !d.swapSides,
+                            focusPart: d.swapSides ? 'Hông trái' : 'Hông phải',
+                            targetAngle: d.swapSides ? 1.57 : -1.57,
+                          ),
+                        ),
+                      ],
+                    ),
+                    sideOptions(true),
+                  ],
+                ],
+              ),
+            ),
+            _sectionCard(
+              title: 'Thân balo',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 12),
+                  Text(
+                    'Màu thân cặp',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 6),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -1333,208 +1579,46 @@ class _DesignerState extends State<Designer> {
                     label: const Text('Khôi phục mặc định'),
                     onPressed: _resetToDefault,
                   ),
-                ],
-              ),
-            ),
-            if (d.schoolAsset != null)
-              _sectionCard(
-                title: 'Khóa kéo bổ sung ở ngăn trước',
-                child: Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final enabled in [false, true])
-                      ChoiceChip(
-                        label: Text(enabled ? 'Thêm khóa' : 'Giữ nguyên mẫu'),
-                        selected: d.frontPocket == enabled,
-                        onSelected: (_) => change(
-                          () {
-                            d.frontPocket = enabled;
-                            if (!enabled) d.zipperLayout = 'Cơ bản';
-                          },
-                          focusPart: 'Mặt trước',
-                          targetAngle: 0,
+                  const SizedBox(height: 12),
+                  PartMenu('Chất liệu bề mặt', d.material, [
+                    for (final m in defaultMaterials)
+                      PartChoice(
+                        m.name,
+                        () => change(
+                          () => d.material = m.name,
+                          focusPart: 'Chất liệu',
                         ),
+                        price: price(m.surcharge),
+                        icon: switch (m.name) {
+                          'Chống nước' => Icons.water_drop_outlined,
+                          'Da PU' => Icons.layers_outlined,
+                          _ => Icons.grid_4x4,
+                        },
                       ),
-                  ],
-                ),
-              ),
-            _sectionCard(
-              title: d.swapSides
-                  ? 'Túi hông trái (đã đổi bên)'
-                  : 'Túi hông phải',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final p in product.supportedPockets)
-                        ChoiceChip(
-                          label: Text(p.name),
-                          selected: d.pocket == p.name,
-                          onSelected: (_) => pocket(p.name),
-                        ),
-                    ],
-                  ),
+                  ]),
                   const SizedBox(height: 8),
                   Text(
-                    selectedPocket.isNone
-                        ? selectedPocket.description
-                        : '${selectedPocket.description} (+${money(selectedPocket.surcharge)})',
+                    selectedMaterial.description,
                     style: Theme.of(context).textTheme.bodySmall
                         ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
-                  if (d.pocket != 'Không gắn') ...[
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          'Vị trí:',
-                          style: Theme.of(context).textTheme.labelMedium
-                              ?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
-                        for (final pos in const ['Trên', 'Giữa', 'Dưới'])
-                          ChoiceChip(
-                            label: Text(pos),
-                            selected: d.pocketPos == pos,
-                            onSelected: (_) => change(
-                              () => d.pocketPos = pos,
-                              focusPart: d.swapSides
-                                  ? 'Hông trái'
-                                  : 'Hông phải',
-                              targetAngle: d.swapSides ? 1.57 : -1.57,
-                            ),
-                          ),
-                        ActionChip(
-                          avatar: const Icon(Icons.open_with, size: 16),
-                          label: Text(
-                            dragTarget == _DragTarget.rightPocket
-                                ? 'Đang kéo vị trí'
-                                : 'Kéo trên 3D',
-                          ),
-                          onPressed: () =>
-                              _startDragMode(_DragTarget.rightPocket),
-                        ),
-                        ActionChip(
-                          avatar: const Icon(Icons.swap_horiz, size: 16),
-                          label: Text(
-                            d.swapSides ? 'Về hông phải' : 'Đổi sang hông trái',
-                          ),
-                          onPressed: () => change(
-                            () => d.swapSides = !d.swapSides,
-                            focusPart: d.swapSides ? 'Hông phải' : 'Hông trái',
-                            targetAngle: d.swapSides ? -1.57 : 1.57,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            _sectionCard(
-              title: d.swapSides
-                  ? 'Túi & cổng hông phải (đã đổi bên)'
-                  : 'Túi & cổng hông trái',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final p in product.supportedLeftPockets)
-                        ChoiceChip(
-                          label: Text(p.name),
-                          selected: d.leftPocket == p.name,
-                          onSelected: (_) => leftPocketSelect(p.name),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    selectedLeftPocket.isNone
-                        ? selectedLeftPocket.description
-                        : '${selectedLeftPocket.description} (+${money(selectedLeftPocket.surcharge)})',
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: scheme.onSurfaceVariant),
-                  ),
-                  if (d.leftPocket != 'Không gắn') ...[
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          'Vị trí:',
-                          style: Theme.of(context).textTheme.labelMedium
-                              ?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
-                        for (final pos in const ['Trên', 'Giữa', 'Dưới'])
-                          ChoiceChip(
-                            label: Text(pos),
-                            selected: d.leftPocketPos == pos,
-                            onSelected: (_) => change(
-                              () => d.leftPocketPos = pos,
-                              focusPart: d.swapSides
-                                  ? 'Hông phải'
-                                  : 'Hông trái',
-                              targetAngle: d.swapSides ? -1.57 : 1.57,
-                            ),
-                          ),
-                        ActionChip(
-                          avatar: const Icon(Icons.open_with, size: 16),
-                          label: Text(
-                            dragTarget == _DragTarget.leftPocket
-                                ? 'Đang kéo vị trí'
-                                : 'Kéo trên 3D',
-                          ),
-                          onPressed: () =>
-                              _startDragMode(_DragTarget.leftPocket),
-                        ),
-                        ActionChip(
-                          avatar: const Icon(Icons.swap_horiz, size: 16),
-                          label: Text(
-                            d.swapSides ? 'Về hông trái' : 'Đổi sang hông phải',
-                          ),
-                          onPressed: () => change(
-                            () => d.swapSides = !d.swapSides,
-                            focusPart: d.swapSides ? 'Hông trái' : 'Hông phải',
-                            targetAngle: d.swapSides ? 1.57 : -1.57,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            _sectionCard(
-              title: 'Kích thước balo (S / M / L hoặc kéo chỉnh tỉ lệ)',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final s in defaultSizes)
-                        ChoiceChip(
-                          label: Text(
-                            s.surcharge == 0
-                                ? s.label
-                                : '${s.label} (${s.surcharge > 0 ? '+' : ''}${s.surcharge ~/ 1000}k)',
-                          ),
-                          selected: d.size == s.name,
-                          onSelected: (_) => change(() {
-                            d.size = s.name;
-                            d.sizeScale = s.scale;
+                  const SizedBox(height: 12),
+                  PartMenu(
+                    'Kích thước balo',
+                    d.size == 'Tùy chỉnh' ? d.size : sizeByName(d.size).label,
+                    [
+                      for (final size in defaultSizes)
+                        PartChoice(
+                          size.label,
+                          () => change(() {
+                            d.size = size.name;
+                            d.sizeScale = size.scale;
                           }, focusPart: 'Kích thước'),
+                          price: price(size.surcharge),
+                          image: Icon(
+                            Icons.backpack_outlined,
+                            size: 30 * size.scale,
+                          ),
                         ),
                     ],
                   ),
@@ -1577,7 +1661,7 @@ class _DesignerState extends State<Designer> {
                     children: [
                       Expanded(
                         child: Text(
-                          'Kích thước từng bộ phận',
+                          'Tất cả kích thước',
                           style: Theme.of(context).textTheme.labelLarge
                               ?.copyWith(fontWeight: FontWeight.w700),
                         ),
@@ -1587,11 +1671,60 @@ class _DesignerState extends State<Designer> {
                           d.size = 'M';
                           d.sizeScale = 1.0;
                           d.frontPocketScale = 1.0;
+                          d.leftPocketScale = d.rightPocketScale = null;
                           d.sidePocketScale = 1.0;
                           d.strapWidthScale = 1.0;
                         }, focusPart: 'Kích thước'),
                         child: const Text('Đặt lại 100%'),
                       ),
+                    ],
+                  ),
+                  if (rainCoverAccessory != null)
+                    accessory(
+                      rainCoverAccessory,
+                      d.rainCover,
+                      Icons.umbrella_outlined,
+                      (v) => change(
+                        () => d.rainCover = v,
+                        focusPart: 'Thân cặp',
+                        targetAngle: -.42,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            _sectionCard(
+              title: 'Ngăn trước',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Ngăn phụ mặt trước (+20.000 đ khi phối khác màu)',
+                    style: Theme.of(context).textTheme.labelMedium
+                        ?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final c in defaultAccentColors)
+                        ChoiceChip(
+                          avatar: c.name == 'Đồng bộ'
+                              ? const Icon(Icons.auto_awesome, size: 15)
+                              : CircleAvatar(backgroundColor: c.color),
+                          label: Text(c.name),
+                          selected: d.accentColor == c.name,
+                          onSelected: (_) => change(
+                            () {
+                              d.leftTint ??= d.leftColor;
+                              d.rightTint ??= d.rightColor;
+                              d.accentColor = c.name;
+                            },
+                            focusPart: 'Mặt trước',
+                            targetAngle: 0,
+                          ),
+                        ),
                     ],
                   ),
                   Row(
@@ -1620,77 +1753,38 @@ class _DesignerState extends State<Designer> {
                       ),
                     ],
                   ),
-                  Row(
-                    children: [
-                      SizedBox(
-                        width: 96,
-                        child: Text(
-                          'Túi hông (${(d.sidePocketScale * 100).round()}%)',
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                      ),
-                      Expanded(
-                        child: Slider(
-                          value: d.sidePocketScale.clamp(0.75, 1.30),
-                          min: 0.75,
-                          max: 1.30,
-                          divisions: 11,
-                          onChanged: (val) => change(
-                            () => d.sidePocketScale = val,
-                            focusPart: 'Hông phải',
-                            targetAngle: d.pocket != 'Không gắn' ? -1.57 : 1.57,
-                          ),
-                        ),
-                      ),
-                    ],
+                  positions(
+                    'Vị trí ngăn trước',
+                    d.frontPosition,
+                    (pos) => change(
+                      () => d.frontPosition = pos,
+                      focusPart: 'Mặt trước',
+                      targetAngle: 0,
+                    ),
                   ),
-                  Row(
-                    children: [
-                      SizedBox(
-                        width: 96,
-                        child: Text(
-                          'Bản quai (${(d.strapWidthScale * 100).round()}%)',
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                      ),
-                      Expanded(
-                        child: Slider(
-                          value: d.strapWidthScale.clamp(0.75, 1.30),
-                          min: 0.75,
-                          max: 1.30,
-                          divisions: 11,
-                          onChanged: (val) => change(
-                            () => d.strapWidthScale = val,
-                            focusPart: 'Mặt sau',
-                            targetAngle: math.pi,
+                  PartMenu(
+                    'Kiểu khóa kéo',
+                    d.schoolAsset != null && !d.frontPocket
+                        ? 'Giữ nguyên mẫu'
+                        : d.zipperLayout,
+                    [
+                      if (d.schoolAsset != null)
+                        PartChoice(
+                          'Giữ nguyên mẫu',
+                          () => change(
+                            () {
+                              d.frontPocket = false;
+                              d.zipperLayout = 'Cơ bản';
+                            },
+                            focusPart: 'Mặt trước',
+                            targetAngle: 0,
                           ),
+                          icon: Icons.block,
                         ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            _sectionCard(
-              title: 'Vị trí & số lượng khóa kéo',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
                       for (final z in defaultZipperLayouts)
-                        ChoiceChip(
-                          label: Text(
-                            z.surcharge == 0
-                                ? z.name
-                                : '${z.name} (+${z.surcharge ~/ 1000}k)',
-                          ),
-                          selected:
-                              (d.schoolAsset == null || d.frontPocket) &&
-                              d.zipperLayout == z.name,
-                          onSelected: (_) => change(
+                        PartChoice(
+                          z.name,
+                          () => change(
                             () {
                               d.zipperLayout = z.name;
                               if (d.schoolAsset != null) d.frontPocket = true;
@@ -1698,6 +1792,13 @@ class _DesignerState extends State<Designer> {
                             focusPart: 'Khóa kéo',
                             targetAngle: 0,
                           ),
+                          price: price(z.surcharge),
+                          icon: switch (z.name) {
+                            'Hai tầng' => Icons.drag_handle,
+                            'Dọc nhanh' => Icons.more_vert,
+                            'Đa ngăn' => Icons.view_quilt_outlined,
+                            _ => Icons.remove,
+                          },
                         ),
                     ],
                   ),
@@ -1709,16 +1810,8 @@ class _DesignerState extends State<Designer> {
                     style: Theme.of(context).textTheme.bodySmall
                         ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
-                ],
-              ),
-            ),
-            _sectionCard(
-              title: 'Phối màu từng bộ phận',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
                   Text(
-                    'Ngăn phụ mặt trước (+20.000 đ khi phối khác màu)',
+                    'Khóa kéo & chi tiết kim loại',
                     style: Theme.of(context).textTheme.labelMedium
                         ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
@@ -1727,22 +1820,42 @@ class _DesignerState extends State<Designer> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      for (final c in defaultAccentColors)
+                      for (final z in defaultZippers)
                         ChoiceChip(
-                          avatar: c.name == 'Đồng bộ'
-                              ? const Icon(Icons.auto_awesome, size: 15)
-                              : CircleAvatar(backgroundColor: c.color),
-                          label: Text(c.name),
-                          selected: d.accentColor == c.name,
+                          avatar: CircleAvatar(backgroundColor: z.color),
+                          label: Text(
+                            z.surcharge == 0
+                                ? z.name
+                                : '${z.name} (+${z.surcharge ~/ 1000}k)',
+                          ),
+                          selected: d.zipper == z.name,
                           onSelected: (_) => change(
-                            () => d.accentColor = c.name,
+                            () => d.zipper = z.name,
                             focusPart: 'Mặt trước',
                             targetAngle: 0,
                           ),
                         ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  if (reflectiveAccessory != null)
+                    accessory(
+                      reflectiveAccessory,
+                      d.reflective,
+                      Icons.flare,
+                      (v) => change(
+                        () => d.reflective = v,
+                        focusPart: 'Mặt trước',
+                        targetAngle: 0,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            _sectionCard(
+              title: 'Quai đeo & mặt sau',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
                     'Quai đeo & tay xách (tự quay ra mặt sau)',
                     style: Theme.of(context).textTheme.labelMedium
@@ -1772,72 +1885,57 @@ class _DesignerState extends State<Designer> {
                         ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Khóa kéo & chi tiết kim loại',
-                    style: Theme.of(context).textTheme.labelMedium
-                        ?.copyWith(color: scheme.onSurfaceVariant),
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                  Row(
                     children: [
-                      for (final z in defaultZippers)
-                        ChoiceChip(
-                          avatar: CircleAvatar(backgroundColor: z.color),
-                          label: Text(
-                            z.surcharge == 0
-                                ? z.name
-                                : '${z.name} (+${z.surcharge ~/ 1000}k)',
-                          ),
-                          selected: d.zipper == z.name,
-                          onSelected: (_) => change(
-                            () => d.zipper = z.name,
-                            focusPart: 'Mặt trước',
-                            targetAngle: 0,
+                      SizedBox(
+                        width: 96,
+                        child: Text(
+                          'Bản quai (${(d.strapWidthScale * 100).round()}%)',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      Expanded(
+                        child: Slider(
+                          value: d.strapWidthScale.clamp(0.75, 1.30),
+                          min: 0.75,
+                          max: 1.30,
+                          divisions: 11,
+                          onChanged: (val) => change(
+                            () => d.strapWidthScale = val,
+                            focusPart: 'Mặt sau',
+                            targetAngle: math.pi,
                           ),
                         ),
+                      ),
                     ],
                   ),
+                  if (chestStrapAccessory != null)
+                    accessory(
+                      chestStrapAccessory,
+                      d.chestStrap,
+                      Icons.linear_scale,
+                      (v) => change(
+                        () => d.chestStrap = v,
+                        focusPart: 'Mặt sau',
+                        targetAngle: math.pi,
+                      ),
+                    ),
+                  if (backZipAccessory != null)
+                    accessory(
+                      backZipAccessory,
+                      d.backZip,
+                      Icons.lock_outline,
+                      (v) => change(
+                        () => d.backZip = v,
+                        focusPart: 'Mặt sau',
+                        targetAngle: math.pi,
+                      ),
+                    ),
                 ],
               ),
             ),
             _sectionCard(
-              title: 'Chất liệu bề mặt',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final m in defaultMaterials)
-                        ChoiceChip(
-                          label: Text(
-                            m.surcharge == 0
-                                ? m.name
-                                : '${m.name} (+${m.surcharge ~/ 1000}k)',
-                          ),
-                          selected: d.material == m.name,
-                          onSelected: (_) => change(
-                            () => d.material = m.name,
-                            focusPart: 'Chất liệu',
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    selectedMaterial.description,
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: scheme.onSurfaceVariant),
-                  ),
-                ],
-              ),
-            ),
-            _sectionCard(
-              title: 'Phụ kiện & Cá nhân hóa',
+              title: 'Thêu tên, hình dán & móc khóa',
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1902,168 +2000,80 @@ class _DesignerState extends State<Designer> {
                       ),
                     ),
                   ],
-                  Text(
-                    'Sticker trang trí mặt trước (+20.000 đ)',
-                    style: Theme.of(context).textTheme.labelMedium
-                        ?.copyWith(color: scheme.onSurfaceVariant),
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
+                  PartMenu(
+                    d.sticker == 'Không gắn' ? 'Thêm sticker' : 'Sticker',
+                    d.sticker == 'Không gắn' ? null : d.sticker,
+                    [
                       for (final st in defaultStickers)
-                        ChoiceChip(
-                          label: Text(
-                            st.symbol.isEmpty
-                                ? st.name
-                                : '${st.symbol} ${st.name}',
-                          ),
-                          selected: d.sticker == st.name,
-                          onSelected: (_) => change(
+                        PartChoice(
+                          st.name,
+                          () => change(
                             () => d.sticker = st.name,
                             focusPart: 'Mặt trước',
                             targetAngle: 0,
                           ),
+                          price: price(st.surcharge),
+                          image: st.symbol.isEmpty
+                              ? const Icon(Icons.block)
+                              : Image.asset(st.asset),
                         ),
                     ],
+                    icon: Icons.emoji_emotions_outlined,
                   ),
-                  const SizedBox(height: 6),
-                  if (waterBottleAccessory != null)
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        '${waterBottleAccessory.name} (${waterBottleAccessory.slot.label})',
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Text(
-                        '${waterBottleAccessory.description} · +${money(waterBottleAccessory.surcharge)}',
-                      ),
-                      value: d.waterBottle,
-                      onChanged: (v) => _toggleWaterBottle(v!),
-                    ),
-                  if (rainCoverAccessory != null)
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        '${rainCoverAccessory.name} (Toàn thân)',
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Text(
-                        '${rainCoverAccessory.description} · +${money(rainCoverAccessory.surcharge)}',
-                      ),
-                      value: d.rainCover,
-                      onChanged: (v) => change(
-                        () => d.rainCover = v!,
-                        focusPart: 'Thân cặp',
-                        targetAngle: -.42,
-                      ),
-                    ),
                   if (charmAccessory != null) ...[
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        '${charmAccessory.name} (${charmAccessory.slot.label})',
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Text(
-                        '${charmAccessory.description} · +${money(charmAccessory.surcharge)}',
-                      ),
-                      value: d.charm,
-                      onChanged: (v) => change(
-                        () => d.charm = v!,
-                        focusPart: 'Mặt trước',
-                        targetAngle: 0,
-                      ),
+                    PartMenu(
+                      d.charm ? 'Móc khóa' : 'Thêm móc khóa',
+                      d.charm ? charmNames[d.charmId] : null,
+                      [
+                        for (int id = 0; id < charmNames.length; id++)
+                          PartChoice(
+                            charmNames[id],
+                            () => change(
+                              () {
+                                d.charmId = id;
+                                d.charm = true;
+                              },
+                              focusPart: 'Mặt trước',
+                              targetAngle: 0,
+                            ),
+                            price: price(charmAccessory.surcharge),
+                            image: Image.asset('assets/laptop/charm$id.png'),
+                          ),
+                        if (d.charm)
+                          PartChoice(
+                            'Tháo móc khóa',
+                            () => change(
+                              () => d.charm = false,
+                              focusPart: 'Mặt trước',
+                              targetAngle: 0,
+                            ),
+                            icon: Icons.remove_circle_outline,
+                          ),
+                      ],
+                      icon: Icons.key,
                     ),
-                    if (d.charm)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              'Vị trí móc khóa:',
-                              style: Theme.of(context).textTheme.labelMedium
-                                  ?.copyWith(color: scheme.onSurfaceVariant),
-                            ),
-                            for (final pos in const ['Trái', 'Phải', 'Đỉnh'])
-                              ChoiceChip(
-                                label: Text(pos),
-                                selected: d.charmPos == pos,
-                                onSelected: (_) => change(
-                                  () => d.charmPos = pos,
-                                  focusPart: 'Mặt trước',
-                                  targetAngle: 0,
-                                ),
-                              ),
-                            ActionChip(
-                              avatar: const Icon(Icons.open_with, size: 16),
-                              label: Text(
-                                dragTarget == _DragTarget.charm
-                                    ? 'Đang kéo vị trí'
-                                    : 'Kéo trên 3D',
-                              ),
-                              onPressed: () =>
-                                  _startDragMode(_DragTarget.charm),
-                            ),
-                          ],
+                    if (d.charm) ...[
+                      positions(
+                        'Vị trí móc khóa',
+                        d.charmPos,
+                        (pos) => change(
+                          () => d.charmPos = pos,
+                          focusPart: 'Mặt trước',
+                          targetAngle: 0,
                         ),
+                        charm: true,
                       ),
+                      ActionChip(
+                        avatar: const Icon(Icons.open_with, size: 16),
+                        label: Text(
+                          dragTarget == _DragTarget.charm
+                              ? 'Đang kéo vị trí'
+                              : 'Kéo trên 3D',
+                        ),
+                        onPressed: () => _startDragMode(_DragTarget.charm),
+                      ),
+                    ],
                   ],
-                  if (reflectiveAccessory != null)
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        '${reflectiveAccessory.name} (${reflectiveAccessory.slot.label})',
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Text(
-                        '${reflectiveAccessory.description} · +${money(reflectiveAccessory.surcharge)}',
-                      ),
-                      value: d.reflective,
-                      onChanged: (v) => change(
-                        () => d.reflective = v!,
-                        focusPart: 'Mặt trước',
-                        targetAngle: 0,
-                      ),
-                    ),
-                  if (chestStrapAccessory != null)
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        '${chestStrapAccessory.name} (${chestStrapAccessory.slot.label})',
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Text(
-                        '${chestStrapAccessory.description} · +${money(chestStrapAccessory.surcharge)}',
-                      ),
-                      value: d.chestStrap,
-                      onChanged: (v) => change(
-                        () => d.chestStrap = v!,
-                        focusPart: 'Mặt sau',
-                        targetAngle: math.pi,
-                      ),
-                    ),
-                  if (backZipAccessory != null)
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        '${backZipAccessory.name} (${backZipAccessory.slot.label})',
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Text(
-                        '${backZipAccessory.description} · +${money(backZipAccessory.surcharge)}',
-                      ),
-                      value: d.backZip,
-                      onChanged: (v) => change(
-                        () => d.backZip = v!,
-                        focusPart: 'Mặt sau',
-                        targetAngle: math.pi,
-                      ),
-                    ),
                 ],
               ),
             ),
@@ -2266,7 +2276,8 @@ class _ShowroomState extends State<_Showroom>
 
 Future<CustomPainter> exportPainter(Design d, double angle) async {
   if (d.sport || d.laptop) return LaptopPreview.painterFor(d, angle);
-  return BagPainter(d, angle, tile: await bagTexture(d.material));
+  final pair = await panelImages(d.material, d.sticker);
+  return BagPainter(d, angle, tile: pair.$1, decal: pair.$2);
 }
 
 Future<void> exportCard(

@@ -12,13 +12,18 @@ String formatDesignSummary(Design design) {
 
   final buffer = StringBuffer()
     ..writeln('🎒 $title')
-    ..writeln('Mẫu cặp: ${design.model} (${design.liters} lít) · Size ${design.size}')
+    ..writeln(
+      'Mẫu cặp: ${design.model} (${design.liters} lít) · Size ${design.size}',
+    )
     ..writeln('Chất liệu: ${design.material}')
     ..writeln(
       'Màu sắc: Thân ${design.color} · Ngăn trước ${design.accentColor} · Quai ${design.strapColor} · Khóa ${design.zipper} (${design.zipperLayout})',
     )
-    ..writeln('Túi hông phải: ${design.pocket}')
-    ..writeln('Hông trái: ${design.leftPocket}')
+    ..writeln(
+      'Ngăn trước: ${design.frontPosition} · ${(design.frontPocketScale * 100).round()}%',
+    )
+    ..writeln('Túi hông phải: ${design.sideSummary(false)}')
+    ..writeln('Hông trái: ${design.sideSummary(true)}')
     ..writeln('Phụ kiện & Cá nhân hóa: ${design.accessorySummary}')
     ..writeln('--- Chi tiết giá ---');
 

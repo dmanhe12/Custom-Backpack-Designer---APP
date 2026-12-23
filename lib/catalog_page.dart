@@ -246,8 +246,13 @@ class _CatalogPageState extends State<CatalogPage> {
           name: design.name,
           size: design.size,
           sizeScale: design.sizeScale,
+          frontPosition: design.frontPosition,
           frontPocketScale: design.frontPocketScale,
           frontPocket: design.frontPocket || design.zipperLayout != 'Cơ bản',
+          leftTint: design.leftTint,
+          rightTint: design.rightTint,
+          leftPocketScale: design.leftPocketScale,
+          rightPocketScale: design.rightPocketScale,
           sidePocketScale: design.sidePocketScale,
           strapWidthScale: design.strapWidthScale,
           color:
@@ -266,6 +271,7 @@ class _CatalogPageState extends State<CatalogPage> {
           leftPocketPos: design.leftPocketPos,
           swapSides: design.swapSides,
           charm: design.charm,
+          charmId: design.charmId,
           charmPos: design.charmPos,
           waterBottle: design.waterBottle,
           rainCover: design.rainCover,
@@ -1171,9 +1177,13 @@ class Comparison extends StatelessWidget {
       ['Chất liệu', a.material, b.material],
       ['Vị trí khóa', a.zipperLayout, b.zipperLayout],
       ['Màu thân', a.color, b.color],
-      ['Ngăn trước', a.accentColor, b.accentColor],
-      ['Túi hông phải', a.pocket, b.pocket],
-      ['Hông trái', a.leftPocket, b.leftPocket],
+      [
+        'Ngăn trước',
+        for (final d in [a, b])
+          '${d.accentColor} · ${d.frontPosition} · ${(d.frontPocketScale * 100).round()}%',
+      ],
+      ['Túi hông phải', a.sideSummary(false), b.sideSummary(false)],
+      ['Hông trái', a.sideSummary(true), b.sideSummary(true)],
       ['Phụ kiện', a.accessorySummary, b.accessorySummary],
       for (final k in {...mapA.keys, ...mapB.keys})
         [k, money(mapA[k] ?? 0), money(mapB[k] ?? 0)],

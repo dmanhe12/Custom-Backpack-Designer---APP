@@ -1,3 +1,7 @@
+import 'panel_images.dart';
+import 'charm_mesh.dart';
+import 'rolltop_zip.dart';
+
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -19,10 +23,65 @@ class _Mesh {
     final count = data.getUint32(4, Endian.little);
     vertices = Float32List.sublistView(data, start, start + 24 * count);
     faces = Uint16List.sublistView(data, start + 24 * count);
+    final sport = ranges.containsKey('Front_Pocket');
+    final verts = vertices.toList(), indices = faces.toList();
+    void zipper(
+      String id,
+      double x,
+      double h,
+      double depth,
+      double length, {
+      bool vertical = false,
+    }) {
+      final first = verts.length ~/ 6;
+      ranges[id] = [first, zipPoints.length ~/ 3];
+      for (int i = 0; i < zipPoints.length; i += 3) {
+        final u = zipPoints[i] * length, v = zipPoints[i + 1] * length;
+        verts.addAll([
+          x + (vertical ? -v : u),
+          -depth - zipPoints[i + 2] * length,
+          h + (vertical ? u : v),
+          0,
+          -1,
+          0,
+        ]);
+      }
+      indices.addAll(zipIndices.map((i) => first + i));
+    }
+
+    if (sport) {
+      zipper('BasicRoll', 0, .018, .302, .36);
+      zipper('ExtraRoll', 0, -.112, .303, .34);
+      zipper('VerticalRoll', .114, -.18, .304, .22, vertical: true);
+    } else {
+      zipper('BasicRoll', 0, -.054, .346, .405);
+      zipper('ExtraRoll', 0, .089, .288, .397);
+      zipper('VerticalRoll', .175, -.157, .346, .25, vertical: true);
+    }
+    for (int id = 0; id < charmNames.length; id++) {
+      final charm = CharmMesh(id);
+      final first = verts.length ~/ 6;
+      ranges['Pendant$id'] = [first, charm.colors.length];
+      for (int i = 0; i < charm.points.length; i += 3) {
+        final p = charm.points, n = charm.normal;
+        verts.addAll([
+          p[i] * .218,
+          -p[i + 2] * .218,
+          p[i + 1] * .218,
+          n[i],
+          -n[i + 2],
+          n[i + 1],
+        ]);
+      }
+      indices.addAll(charm.indices.map((i) => first + i));
+    }
+    assert(verts.length ~/ 6 < 65536);
+    vertices = Float32List.fromList(verts);
+    faces = Uint16List.fromList(indices);
   }
   late final Map<String, dynamic> ranges;
-  late final Float32List vertices;
-  late final Uint16List faces;
+  late Float32List vertices;
+  late Uint16List faces;
 
   static const fabricParts = {
     'Body',
@@ -127,6 +186,7 @@ class LaptopPreview extends StatelessWidget {
         d.copy(),
         d.effectiveScale,
         await bagTexture(d.material),
+        (await panelImages(d.material, d.sticker)).$2,
       );
 
   static final _asset = rootBundle
@@ -139,9 +199,9 @@ class LaptopPreview extends StatelessWidget {
     builder: (context, s) {
       if (s.hasError) return fallback;
       if (!s.hasData) return const Center(child: CircularProgressIndicator());
-      return FutureBuilder<ui.Image?>(
+      return FutureBuilder<PanelImages>(
         key: ValueKey(design.material),
-        future: bagTexture(design.material),
+        future: panelImages(design.material, design.sticker),
         builder: (_, tile) => CustomPaint(
           size: Size.infinite,
           painter: _LaptopPainter(
@@ -150,7 +210,8 @@ class LaptopPreview extends StatelessWidget {
             pitch,
             design.copy(),
             design.effectiveScale,
-            tile.data,
+            tile.data?.$1,
+            tile.data?.$2,
           ),
         ),
       );
@@ -166,8 +227,9 @@ class _LaptopPainter extends CustomPainter {
     this.d,
     this.scale,
     this.tile,
+    this.decal,
   );
-  final ui.Image? tile;
+  final ui.Image? tile, decal;
   final _Mesh mesh;
   final double angle, pitch, scale;
   final Design d;
@@ -195,7 +257,7 @@ class _LaptopPainter extends CustomPainter {
     const trim = Color(0xff212834);
     final gloss = materialByName(d.material).specular;
     final fp = d.frontPocketScale.clamp(.75, 1.25);
-    final sp = d.sidePocketScale.clamp(.75, 1.3);
+
     final active = Uint8List(count);
     final mirror = Uint8List(count);
     void part(
@@ -203,10 +265,18 @@ class _LaptopPainter extends CustomPainter {
       Color tint, {
       bool frontPart = false,
       int side = 0,
-      double dx = 0,
-      double dz = 0,
+
       double glossiness = -1,
     }) {
+      final sp = (side < 0 ? d.leftScale : d.rightScale).clamp(.75, 1.3);
+      final custom = side < 0 ? d.leftTint : d.rightTint;
+      if (side != 0 &&
+          custom != null &&
+          (tint == accent || name == "USB_Port" || name == "USB")) {
+        tint = custom == 'Đồng bộ'
+            ? Color.lerp(body, Colors.black, .35)!
+            : accentColorByName(custom).color;
+      }
       final range = mesh.ranges[name] as List;
       final first = range[0] as int;
       final end = first + (range[1] as int);
@@ -215,7 +285,8 @@ class _LaptopPainter extends CustomPainter {
       // Soften direct light on canvas without dulling the zipper or hardware.
       final diffuse = matte ? .55 : .67;
       final highlight = matte ? 3.0 : 18 + spec * 95;
-      final rgb = tint.toARGB32();
+      final pendant = name.startsWith('Pendant') ? CharmMesh(d.charmId) : null;
+      final baseColor = tint.toARGB32();
       final flip = side != 0 && d.swapSides;
       final slot = side == 1 ? d.pocketPos : d.leftPocketPos;
       final height = switch (slot) {
@@ -229,7 +300,10 @@ class _LaptopPainter extends CustomPainter {
           ? 0.0
           : switch (name) {
               'Front_Pocket' => .058 * c,
-              'Reflective_Strip' || 'Zipper_Vertical' => .072 * c,
+              'Reflective_Strip' ||
+              'BasicRoll' ||
+              'ExtraRoll' ||
+              'VerticalRoll' => .072 * c,
               'Pouch_Binding' => .012 * sp * (flip ? s : -s),
               'Pouch_Tape' ||
               'Pouch_Teeth' ||
@@ -258,11 +332,10 @@ class _LaptopPainter extends CustomPainter {
             h += .036 * edge * edge;
           }
           if (name == 'Water_Bottle') x = .264 + (x - .294) * .64;
-          if (name == 'Keychain' && d.charmPos == 'Đỉnh') y += .105;
         }
         if (frontPart) {
           x *= fp;
-          h = (h + .197) * fp - .197;
+          h = (h + .197) * fp - .197 + d.frontShift * .026;
         }
         if (side != 0) {
           // Keep the pouch sewn to the Sport shell as its size changes.
@@ -283,11 +356,16 @@ class _LaptopPainter extends CustomPainter {
           x += (x - center) * (d.strapWidthScale - 1) * weight;
         }
 
-        if ((name == 'Charm' || name == 'Loop') && d.charmPos == 'Đỉnh') {
-          y += .082;
+        final rgb = pendant == null ? baseColor : pendant.colors[i - first];
+        if (pendant != null) {
+          final top = d.charmPos == 'Đỉnh';
+          x += top ? 0 : (d.charmPos == 'Phải' ? 1 : -1) * .161 * fp;
+          y -= top ? .31 : (d.sport ? .353 : .392);
+          h += top
+              ? .39
+              : ((d.sport ? .215 : .143) * fp - .197 + d.frontShift * .026);
         }
-        x += dx;
-        h += dz;
+
         if (name == 'Rain' || name == 'Rain_Cover') {
           x *= (d.pocket == 'Không gắn' && d.leftPocket == 'Không gắn')
               ? .84
@@ -322,6 +400,18 @@ class _LaptopPainter extends CustomPainter {
     }
 
     part('Body', body);
+    if (d.charm) {
+      part('Pendant${d.charmId}', Colors.white);
+    }
+    if (d.zipperLayout != 'Dọc nhanh') {
+      part('BasicRoll', zip, frontPart: true, glossiness: .7);
+    }
+    if (['Hai tầng', 'Đa ngăn'].contains(d.zipperLayout)) {
+      part('ExtraRoll', zip, frontPart: d.sport, glossiness: .7);
+    }
+    if (['Dọc nhanh', 'Đa ngăn'].contains(d.zipperLayout)) {
+      part('VerticalRoll', zip, frontPart: true, glossiness: .7);
+    }
     if (d.sport) {
       part('Bottom', body);
       part('BackPanel', body);
@@ -329,16 +419,6 @@ class _LaptopPainter extends CustomPainter {
         part(name, strap);
       }
       part('Front_Pocket', accent, frontPart: true);
-      part(
-        switch (d.zipperLayout) {
-          'Hai tầng' => 'Zipper_Double',
-          'Dọc nhanh' => 'Zipper_Vertical',
-          'Đa ngăn' => 'Zipper_Multiple',
-          _ => 'Zipper_Basic',
-        },
-        zip,
-        glossiness: .7,
-      );
       if (d.pocket == 'Túi bình nước') {
         part('Bottle_Pocket', accent, side: 1);
         if (d.waterBottle) {
@@ -365,18 +445,6 @@ class _LaptopPainter extends CustomPainter {
       }
       if (d.chestStrap) part('Chest_Strap', strap);
       if (d.backZip) part('Hidden_Zipper', zip);
-      if (d.charm) {
-        part(
-          'Keychain',
-          const Color(0xffffae27),
-          dx: switch (d.charmPos) {
-            'Phải' => .5,
-            'Đỉnh' => .25,
-            _ => 0.0,
-          },
-          dz: d.charmPos == 'Đỉnh' ? .39 : 0,
-        );
-      }
       if (d.rainCover) part('Rain_Cover', const Color(0xff5991b1));
     } else {
       part('TopPull', zip, glossiness: .7);
@@ -385,16 +453,6 @@ class _LaptopPainter extends CustomPainter {
       }
       part('Front', accent, frontPart: true);
       part('Label', const Color(0xffd2b994));
-      if (d.zipperLayout != 'Dọc nhanh') {
-        part('ZipH', zip, frontPart: true, glossiness: .7);
-        part('PullH', zip, frontPart: true, glossiness: .7);
-      }
-      if (['Hai tầng', 'Đa ngăn'].contains(d.zipperLayout)) {
-        part('ZipTop', zip, glossiness: .7);
-      }
-      if (['Dọc nhanh', 'Đa ngăn'].contains(d.zipperLayout)) {
-        part('ZipV', zip, frontPart: true, glossiness: .7);
-      }
       if (d.reflective) {
         part(
           'Reflect',
@@ -433,13 +491,6 @@ class _LaptopPainter extends CustomPainter {
       if (d.backZip) {
         part('RearZip', zip);
         part('RearPull', zip);
-      }
-      if (d.charm) {
-        final top = d.charmPos == 'Đỉnh';
-        final dx = top ? 0.16 : .19 + (d.charmPos == 'Phải' ? 0.19 : -.19) * fp;
-        final dz = top ? 0.397 : .121 * (fp - 1);
-        part('Charm', const Color(0xfff5a736), dx: dx, dz: dz);
-        part('Loop', zip, dx: dx, dz: dz);
       }
       if (d.rainCover) {
         part('Rain', const Color(0xff5991b1), glossiness: .55);
@@ -554,20 +605,26 @@ class _LaptopPainter extends CustomPainter {
         .054,
         monogramColorByName(d.monogramColor).color,
       );
-      mark(
-        stickerByName(d.sticker).symbol,
-        d.sport ? 0 : -.086 * fp,
-        d.sport ? -.28 : -.35,
-        d.sport ? -.047 : -.197,
-        .105 * fp,
-        .11 * fp,
-        const Color(0xffffd54f),
-      );
+      if (decal != null) {
+        final x = -.066 * fp,
+            y = d.sport ? -.314 : -.35,
+            h = -.197 + d.frontShift * .026;
+        canvas.save();
+        canvas.translate(
+          k * (c * x - s * y),
+          k * (st * (-s * x - c * y) - ct * h),
+        );
+        canvas.skew(0, -s * st / c);
+        canvas.scale(c, ct);
+        drawDecal(canvas, decal!, k * .135 * fp);
+        canvas.restore();
+      }
     }
   }
 
   @override
   bool shouldRepaint(_LaptopPainter old) =>
+      old.decal != decal ||
       old.tile != tile ||
       old.angle != angle ||
       old.pitch != pitch ||

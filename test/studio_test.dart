@@ -30,7 +30,7 @@ void main() {
         charmPos: 'Đỉnh',
         swapSides: true,
         reflective: true,
-        sticker: 'Tia sét',
+        sticker: 'Lucky',
         monogram: 'MINH',
       );
       final payload = jsonDecode(
@@ -40,7 +40,7 @@ void main() {
       expect(payload['pitch'], -.1);
       final data = payload['design'] as Map<String, dynamic>;
       expect(Design.fromJson(data).sameConfig(design), isTrue);
-      expect(data['symbol'], '⚡');
+      expect(data['symbol'], 'sticker4');
       expect(data['body'], isNot(data['accent']));
       expect(data['straps'], isNot(data['metal']));
       expect(data['ink'], matches(RegExp(r'^#[0-9a-f]{6}$')));
