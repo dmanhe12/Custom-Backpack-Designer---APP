@@ -1289,16 +1289,9 @@ class _DesignerState extends State<Designer> {
             ),
             PartMenu('Phối nhanh', null, [
               for (final preset in const [
-                ('Tối giản', 'Cát', 'Đồng bộ', 'Canvas', 'Không gắn', false),
-                ('Đi học', 'Navy', 'Đồng bộ', 'Canvas', 'Túi khóa kéo', true),
-                (
-                  'Cuối tuần',
-                  'Rêu',
-                  'Đồng bộ',
-                  'Canvas',
-                  'Túi bình nước',
-                  false,
-                ),
+                ('Tối giản', 'Cát', 'Đồng bộ', 'Canvas', 'Không gắn'),
+                ('Đi học', 'Navy', 'Đồng bộ', 'Canvas', 'Túi khóa kéo'),
+                ('Cuối tuần', 'Rêu', 'Đồng bộ', 'Canvas', 'Túi bình nước'),
               ])
                 PartChoice(
                   preset.$1,
@@ -1324,7 +1317,6 @@ class _DesignerState extends State<Designer> {
                         }
                       }
                       d.leftPocket = 'Không gắn';
-                      d.charm = preset.$6;
                       d.reflective = false;
                       d.chestStrap = false;
                       pendingConflict = null;

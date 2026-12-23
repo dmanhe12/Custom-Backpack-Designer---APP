@@ -68,6 +68,10 @@ void main() {
       expect(d.charmId, 2);
       expect(d.total, price + 25000);
       await tap('Móc khóa');
+      await tap('Starry Clip');
+      expect(d.charmId, 3);
+      expect(d.total, price + 25000);
+      await tap('Móc khóa');
       await tap('Tháo móc khóa');
       expect(d.charm, isFalse);
       expect(d.total, price);
@@ -75,6 +79,13 @@ void main() {
       await tap('Cầu vồng');
       expect(d.sticker, 'Cầu vồng');
       expect(d.total, price + 20000);
+      await tap('Sticker');
+      await tap('Lucky');
+      expect(d.sticker, 'Lucky');
+      expect(d.total, price + 20000);
+      await tap('Sticker');
+      await tap('Không gắn');
+      expect(d.total, price);
       expect(t.takeException(), isNull);
     },
   );
