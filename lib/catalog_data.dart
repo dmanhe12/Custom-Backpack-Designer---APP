@@ -266,10 +266,16 @@ const List<ColorOption> defaultStrapColors = [
   ColorOption(name: 'Kem', color: Color(0xffddd3bc), surcharge: 15000),
 ];
 
+const defaultZipper = 'Đồng';
+const _copperZipper = ColorOption(
+  name: defaultZipper,
+  color: Color(0xffb87342),
+  surcharge: 0,
+);
 const List<ColorOption> defaultZippers = [
-  ColorOption(name: 'Vàng đồng', color: Color(0xffc6b998), surcharge: 0),
   ColorOption(name: 'Bạc', color: Color(0xffcfd6de), surcharge: 15000),
-  ColorOption(name: 'Đen mờ', color: Color(0xff2c2f33), surcharge: 15000),
+  _copperZipper,
+  ColorOption(name: 'Đen', color: Color(0xff202124), surcharge: 15000),
 ];
 
 const List<ZipperLayoutOption> defaultZipperLayouts = [
@@ -437,7 +443,7 @@ class StickerOption {
 
   final String name;
   final String symbol;
-  String get asset=>'assets/laptop/$symbol.png';
+  String get asset => 'assets/laptop/$symbol.png';
   final int surcharge;
 }
 
@@ -521,10 +527,17 @@ ColorOption strapColorByName(String name) => defaultStrapColors.firstWhere(
   orElse: () => defaultStrapColors.first,
 );
 
-ColorOption zipperByName(String name) => defaultZippers.firstWhere(
-  (z) => z.name == name,
-  orElse: () => defaultZippers.first,
-);
+ColorOption zipperByName(String name) {
+  final current = switch (name) {
+    'Vàng đồng' => defaultZipper,
+    'Đen mờ' => 'Đen',
+    _ => name,
+  };
+  return defaultZippers.firstWhere(
+    (z) => z.name == current,
+    orElse: () => _copperZipper,
+  );
+}
 
 ZipperLayoutOption zipperLayoutByName(String name) =>
     defaultZipperLayouts.firstWhere(
@@ -547,6 +560,9 @@ StickerOption stickerByName(String name) => defaultStickers.firstWhere(
 const schoolModel = 'Balo học đường';
 
 String canonicalModel(String id) => switch (id) {
+  'Campus' => 'Urban Patchwork',
+  'Metro' => 'Cầu lông',
+  'Trail' => 'Sunbeam Adventure',
   'Mint Green' || 'Pale Trail' => schoolModel,
   _ => id,
 };
@@ -557,9 +573,9 @@ const schoolColors = [
 ];
 const List<BackpackProduct> catalogProducts = [
   BackpackProduct(
-    id: 'Campus',
+    id: 'Urban Patchwork',
     category: 'Đi học',
-    name: 'Campus',
+    name: 'Urban Patchwork',
     tagline: 'Balo đi học dáng bo tròn',
     description: 'Dáng bo tròn năng động, có ngăn trước rộng, dễ quan sát khi phối màu thân.',
     liters: 18,
@@ -616,11 +632,11 @@ const List<BackpackProduct> catalogProducts = [
     supportedAccessories: [_charm, ..._sharedAccessories],
   ),
   BackpackProduct(
-    id: 'Metro',
-    name: 'Metro',
-    category: 'Công sở',
-    tagline: 'Balo nắp gập hai khóa',
-    description: 'Nắp phủ rộng và hai đai dọc tạo phom cặp tài liệu.',
+    id: 'Cầu lông',
+    name: 'Cầu lông',
+    category: 'Thể thao',
+    tagline: 'Balo cầu lông',
+    description: 'Dáng thể thao với ngăn trước tiện để phụ kiện cầu lông.',
     liters: 20,
     basePrice: 540000,
     defaultColor: 'Cát',
@@ -630,11 +646,11 @@ const List<BackpackProduct> catalogProducts = [
     supportedAccessories: defaultAccessories,
   ),
   BackpackProduct(
-    id: 'Trail',
-    name: 'Trail',
+    id: 'Sunbeam Adventure',
+    name: 'Sunbeam Adventure',
     category: 'Dã ngoại',
     tagline: 'Balo đường dài',
-    description: 'Thân cao với hai đai ngang ôm sát ngăn chính.',
+    description: 'Thân rộng và quai đeo bản lớn cho chuyến dã ngoại.',
     liters: 30,
     basePrice: 690000,
     defaultColor: 'Rêu',
@@ -649,6 +665,20 @@ const List<BackpackProduct> catalogProducts = [
     category: 'Dã ngoại',
     tagline: 'Balo miệng cuộn',
     description: 'Miệng cuộn ngang và đai giữa cho chuyến đi cuối tuần.',
+    liters: 26,
+    basePrice: 620000,
+    defaultColor: 'Gạch',
+    previewBgColor: Color(0xfff2dfd0),
+    supportedColors: defaultColors,
+    supportedPockets: defaultPockets,
+    supportedAccessories: defaultAccessories,
+  ),
+  BackpackProduct(
+    id: 'Rolltop Wide',
+    name: 'Rolltop Wide',
+    category: 'Đi học',
+    tagline: 'Balo miệng cuộn bản rộng',
+    description: 'Phom rộng và miệng cuộn linh hoạt cho sách vở và đồ cá nhân.',
     liters: 26,
     basePrice: 620000,
     defaultColor: 'Gạch',

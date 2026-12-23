@@ -1,3 +1,5 @@
+import 'package:custom_backpack_designer/laptop_preview.dart';
+
 import 'dart:ui' as ui;
 
 import 'package:custom_backpack_designer/design.dart';
@@ -14,11 +16,10 @@ void main() {
         for (final angle in [0.0, -1.1]) {
           Future<List<int>> render(ui.Image? fabric) async {
             final recorder = ui.PictureRecorder();
-            BagPainter(
-              design,
+            (await LaptopPreview.painterFor(
+              design.copy()..material = fabric == null ? 'Canvas' : material,
               angle,
-              tile: fabric,
-            ).paint(ui.Canvas(recorder), const ui.Size(200, 240));
+            )).paint(ui.Canvas(recorder), const ui.Size(200, 240));
             final picture = recorder.endRecording();
             final image = await picture.toImage(200, 240);
             final bytes = await image.toByteData();

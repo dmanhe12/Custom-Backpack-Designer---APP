@@ -39,6 +39,7 @@ class Design {
     this.id = '',
     this.size = 'M',
     double? sizeScale,
+    this.casePosition = 'Không gắn',
     this.frontPosition = 'Giữa',
     this.frontPocketScale = 1.0,
     this.frontPocket = false,
@@ -51,7 +52,7 @@ class Design {
     String? color,
     this.accentColor = 'Đồng bộ',
     this.strapColor = 'Đồng bộ',
-    this.zipper = 'Vàng đồng',
+    String zipper = defaultZipper,
     this.zipperLayout = 'Cơ bản',
     String material = 'Canvas',
     this.pocket = 'Không gắn',
@@ -71,6 +72,7 @@ class Design {
     this.monogram = '',
     this.monogramColor = 'Nâu đậm',
   }) : model = canonicalModel(model),
+       zipper = zipperByName(zipper).name,
        material = material == 'Canvas dệt thô' ? 'Canvas' : material,
        color =
            color ??
@@ -92,6 +94,7 @@ class Design {
   }
 
   int charmId;
+  String casePosition;
   String frontPosition;
   double get frontShift => switch (frontPosition) {
     'Trên' => 1,
@@ -132,7 +135,7 @@ class Design {
   bool get mini => model == 'Mini';
   String get pocketChoice => pocket == miniSidePocket.name ? 'Có' : 'Không';
   String get pocketSummary => mini ? 'Túi hông: $pocketChoice' : pocket;
-  bool get usesMesh => laptop || sport || mini;
+  bool get imported => !laptop && !sport && !mini;
   bool get sport => model == 'Thể thao';
   bool get laptop => model == 'Laptop';
   String? get schoolAsset => model == schoolModel ? 'Mint' : null;
@@ -156,6 +159,7 @@ class Design {
 
   String get accessorySummary {
     final items = <String>[
+      if (casePosition != 'Không gắn') 'Cặp túi nhỏ ($casePosition)',
       if (charm) 'Móc khóa ${charmNames[charmId]} ($charmPos)',
       if (waterBottle) 'Bình nước',
       if (rainCover) 'Áo trùm mưa',
@@ -173,6 +177,7 @@ class Design {
       rightTint == other.rightTint &&
       leftPocketScale == other.leftPocketScale &&
       rightPocketScale == other.rightPocketScale &&
+      casePosition == other.casePosition &&
       frontPosition == other.frontPosition &&
       model == other.model &&
       frontPocket == other.frontPocket &&
@@ -210,6 +215,7 @@ class Design {
     'id': id,
     'size': size,
     'sizeScale': sizeScale,
+    'casePosition': casePosition,
     'frontPosition': frontPosition,
     'frontPocketScale': frontPocketScale,
     'frontPocket': frontPocket,
@@ -250,6 +256,7 @@ class Design {
     size: (m['size'] as String?) ?? 'M',
     sizeScale: (m['sizeScale'] as num?)?.toDouble(),
     frontPocket: m['frontPocket'] as bool? ?? true,
+    casePosition: m['casePosition'] as String? ?? 'Không gắn',
     frontPosition: m['frontPosition'] as String? ?? 'Giữa',
     frontPocketScale: (m['frontPocketScale'] as num?)?.toDouble() ?? 1.0,
     leftTint: m['leftTint'] as String?,
@@ -261,7 +268,7 @@ class Design {
     color: m['color'] as String?,
     accentColor: (m['accentColor'] as String?) ?? 'Đồng bộ',
     strapColor: (m['strapColor'] as String?) ?? 'Đồng bộ',
-    zipper: (m['zipper'] as String?) ?? 'Vàng đồng',
+    zipper: (m['zipper'] as String?) ?? defaultZipper,
     zipperLayout: (m['zipperLayout'] as String?) ?? 'Cơ bản',
     material: (m['material'] as String?) ?? 'Canvas',
     pocket: (m['pocket'] as String?) ?? 'Không gắn',

@@ -21,7 +21,7 @@ void main() {
     expect(loaded.quantity, 3);
     expect(loaded.cart.length, 2);
     expect(loaded.cart.first.design.color, 'Rêu');
-    expect(loaded.favorites, {'Campus', schoolModel});
+    expect(loaded.favorites, {'Urban Patchwork', schoolModel});
     expect(loaded.total, bag.total * 3);
   });
   testWidgets('Checkout from a budget suggestion', (tester) async {
@@ -56,7 +56,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tự thiết kế'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Campus'));
+    await tester.tap(find.text('Urban Patchwork'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Phối nhanh'));
     await tester.pumpAndSettle();
@@ -94,11 +94,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChoiceChip, 'Dã ngoại'));
     await tester.pumpAndSettle();
-    expect(find.text('Trail · 30 lít'), findsOneWidget);
-    expect(find.text('Campus · 18 lít'), findsNothing);
+    expect(find.text('Sunbeam Adventure · 30 lít'), findsOneWidget);
+    expect(find.text('Urban Patchwork · 18 lít'), findsNothing);
     await tester.enterText(find.byType(TextField), 'Rolltop');
     await tester.pumpAndSettle();
-    expect(find.text('Trail · 30 lít'), findsNothing);
+    expect(find.text('Sunbeam Adventure · 30 lít'), findsNothing);
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
     await tester.dragFrom(const Offset(150, 680), const Offset(0, -440));
@@ -154,7 +154,7 @@ void main() {
 
       await restart();
       await tap('Tự thiết kế');
-      await tap('Campus');
+      await tap('Urban Patchwork');
       await tap('Bỏ túi phải và màu nhấn');
       expect(find.text('Tải ảnh 4 mặt'), findsOneWidget);
       await tap('Chọn loại túi');

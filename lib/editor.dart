@@ -1,5 +1,4 @@
 import 'part_menu.dart';
-import 'panel_images.dart';
 
 import 'dart:convert';
 import 'dart:ui' as ui;
@@ -15,7 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import 'compatibility.dart';
 import 'design.dart';
 import 'laptop_preview.dart';
-import 'preview.dart' show BagPainter, BagPreview;
+import 'preview.dart' show BagPreview;
 import 'studio_preview.dart';
 import 'share_helper.dart';
 
@@ -67,6 +66,7 @@ class _DesignerState extends State<Designer> {
   void _applySnapshot(Design src) {
     d.size = src.size;
     d.sizeScale = src.sizeScale;
+    d.casePosition = src.casePosition;
     d.frontPosition = src.frontPosition;
     d.frontPocketScale = src.frontPocketScale;
     d.frontPocket = src.frontPocket;
@@ -146,6 +146,9 @@ class _DesignerState extends State<Designer> {
       case 'Kích thước':
         return 'Kích thước ${d.size} (${(d.effectiveScale * 100).round()}%) · ${d.liters} lít';
       case 'Khóa kéo':
+        if (d.schoolAsset != null && !d.frontPocket) {
+          return 'Khóa kéo gốc · ${d.zipper}';
+        }
         return 'Khóa kéo · ${d.zipperLayout} (${d.zipper})';
       case 'Thêu tên':
         return d.monogram.trim().isEmpty
@@ -1266,6 +1269,7 @@ class _DesignerState extends State<Designer> {
                       d.backZip = false;
                       d.chestStrap = false;
                       d.zipperLayout = 'Cơ bản';
+                      d.casePosition = 'Không gắn';
                       d.sticker = 'Không gắn';
                       d.monogram = '';
                       _monogramCtrl.clear();
@@ -1301,7 +1305,7 @@ class _DesignerState extends State<Designer> {
                       d.leftTint = d.rightTint = null;
                       d.accentColor = preset.$3;
                       d.strapColor = 'Đồng bộ';
-                      d.zipper = 'Vàng đồng';
+                      d.zipper = defaultZipper;
                       d.material = preset.$4;
                       if (!d.mini) d.pocket = preset.$5;
                       if (d.schoolAsset != null) {
@@ -1311,6 +1315,7 @@ class _DesignerState extends State<Designer> {
                         d.rainCover = false;
                         d.backZip = false;
                         if (!d.frontPocket) {
+                          d.casePosition = 'Không gắn';
                           d.sticker = 'Không gắn';
                           d.monogram = '';
                           _monogramCtrl.clear();
@@ -1845,6 +1850,21 @@ class _DesignerState extends State<Designer> {
                       targetAngle: 0,
                     ),
                   ),
+                  PartMenu('Cặp túi nhỏ mặt trước', d.casePosition, [
+                    for (final pos in ['Không gắn', 'Trên', 'Dưới'])
+                      PartChoice(
+                        pos,
+                        () => change(
+                          () => d.casePosition = pos,
+                          focusPart: 'Mặt trước',
+                          targetAngle: 0,
+                        ),
+                        icon: pos == 'Không gắn' ? Icons.block : null,
+                        image: pos == 'Không gắn'
+                            ? null
+                            : BagPreview(d.copy()..casePosition = pos, 0),
+                      ),
+                  ]),
                   PartMenu(
                     'Kiểu khóa kéo',
                     d.schoolAsset != null && !d.frontPocket
@@ -1888,13 +1908,13 @@ class _DesignerState extends State<Designer> {
                   const SizedBox(height: 8),
                   Text(
                     d.schoolAsset != null && !d.frontPocket
-                        ? 'Chọn kiểu khóa để thêm vào ngăn trước có sẵn.'
+                        ? 'Bạn có thể đổi màu khóa gốc hoặc chọn kiểu khóa để gắn thêm.'
                         : selectedZipLayout.description,
                     style: Theme.of(context).textTheme.bodySmall
                         ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                   Text(
-                    'Khóa kéo & chi tiết kim loại',
+                    'Màu khóa kéo',
                     style: Theme.of(context).textTheme.labelMedium
                         ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
@@ -1905,7 +1925,20 @@ class _DesignerState extends State<Designer> {
                     children: [
                       for (final z in defaultZippers)
                         ChoiceChip(
-                          avatar: CircleAvatar(backgroundColor: z.color),
+                          key: ValueKey('zipper-${z.name}'),
+                          showCheckmark: false,
+                          avatar: CircleAvatar(
+                            backgroundColor: z.color,
+                            child: d.zipper == z.name
+                                ? Icon(
+                                    Icons.check,
+                                    size: 14,
+                                    color: z.color.computeLuminance() > .45
+                                        ? Colors.black
+                                        : Colors.white,
+                                  )
+                                : null,
+                          ),
                           label: Text(
                             z.surcharge == 0
                                 ? z.name
@@ -1914,7 +1947,7 @@ class _DesignerState extends State<Designer> {
                           selected: d.zipper == z.name,
                           onSelected: (_) => change(
                             () => d.zipper = z.name,
-                            focusPart: 'Mặt trước',
+                            focusPart: 'Khóa kéo',
                             targetAngle: 0,
                           ),
                         ),
@@ -2358,9 +2391,7 @@ class _ShowroomState extends State<_Showroom>
 }
 
 Future<CustomPainter> exportPainter(Design d, double angle) async {
-  if (d.usesMesh) return LaptopPreview.painterFor(d, angle);
-  final pair = await panelImages(d.material, d.sticker, d.pattern);
-  return BagPainter(d, angle, tile: pair.$1, decal: pair.$2);
+  return LaptopPreview.painterFor(d, angle);
 }
 
 Future<void> exportCard(

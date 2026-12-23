@@ -1,3 +1,4 @@
+import caseBinary from '../../assets/models/front_case.bin';
 import sticker0 from '../../assets/laptop/sticker0.png';
 import sticker1 from '../../assets/laptop/sticker1.png';
 import sticker2 from '../../assets/laptop/sticker2.png';
@@ -268,12 +269,56 @@ async function start(){
   label(d.monogram.trim().toUpperCase(),d.ink);emblem(d.symbol,'#ffda68');
  }
  }
+ // Both cases use the same FBX, mirrored so the zipper pulls face inward.
+ const binaryView=new DataView(caseBinary.buffer,caseBinary.byteOffset,caseBinary.byteLength);
+ const count=binaryView.getUint32(0,true),geometry=new T.BufferGeometry();
+ const points=[],normals=[],uv=[];
+ for(let i=0;i<count;i++){
+   const read=k=>binaryView.getFloat32(4+i*24+k*4,true);
+   points.push(read(0)*6.1,read(2)*6.1,-read(1)*4.2);
+   normals.push(read(3),read(5),-read(4));
+   uv.push(read(0)*.42,read(2)*.42);
+ }
+ geometry.setAttribute('position',new T.Float32BufferAttribute(points,3));
+ geometry.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
+ geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ geometry.setIndex(new T.Uint16BufferAttribute(caseBinary.slice(4+count*24).buffer,1));
+ const cloth=new T.MeshStandardMaterial({roughness:.87});
+ const pair=new T.Group();
+ pivot.add(pair);
+ for(const sign of [-1,1]){
+   const pouch=new T.Mesh(geometry,cloth);
+   pouch.position.x=sign*4.8;
+   pouch.scale.x=-sign;
+   pouch.castShadow=pouch.receiveShadow=true;
+   pair.add(pouch);
+ }
+ function placeCases(d){
+   pair.visible=['Trên','Dưới'].includes(d.casePosition);
+   if(!pair.visible)return;
+   cloth.color.set(d.accent);
+   applyFabric(cloth,d,'accent',cotton);
+   const y=d.casePosition==='Trên'?4:-10;
+   // Cast in bag space so orbiting the camera cannot change the attachment.
+   const rotation=pivot.rotation.clone();
+   pivot.rotation.set(0,0,0);
+   pivot.updateMatrixWorld(true);
+   const shell=[nodes.Pack,nodes.Front,nodes.Body,nodes.FrontPocket,nodes.Front_Pocket].filter(o=>o?.visible);
+   const ray=new T.Raycaster();
+   let depth=0;
+   for(const x of [-4.8,4.8]){
+     ray.set(new T.Vector3(x,y,65),new T.Vector3(0,0,-1));
+     depth=Math.max(depth,ray.intersectObjects(shell,true)[0]?.point.z??0);
+   }
+   pair.position.set(0,y,depth+1.15);
+   pivot.rotation.copy(rotation);
+ }
  let prev='',last,frame;
  function draw(){
   frame=0;if(!last||!innerWidth||!innerHeight)return;
   try{
    const {angle,pitch,design}=last,hash=JSON.stringify(design);
-   if(hash!==prev){update(design);prev=hash}
+   if(hash!==prev){update(design);placeCases(design);prev=hash}
    pivot.rotation.set(.105+pitch,angle,0,'XYZ');
    const aspect=innerWidth/innerHeight,h=Math.max(29.8,27/aspect)/design.sizeScale;
    Object.assign(cam,{left:-h*aspect,right:h*aspect,top:h,bottom:-h});cam.updateProjectionMatrix();
@@ -394,7 +439,10 @@ function schoolViewer(root,n,patch,charm,{cotton,leather,waterproof}){
  const center=-.425;
  const smooth=T.MathUtils.smoothstep;
  const updates=[];
- for(const part of shell){
+ const originalZips=n.Original_Zippers;
+ originalZips.material.metalness=.52;
+ originalZips.material.roughness=.39;
+ for(const part of [...shell,originalZips]){
    const g=part.geometry,p=g.attributes.position;
    const changes=[];
    for(let i=0;i<p.count;i++){
@@ -471,6 +519,8 @@ function schoolViewer(root,n,patch,charm,{cotton,leather,waterproof}){
    for(const o of n.Accessories.children)o.visible=false;
 
    const frontDelta=resizeParts(d);
+   // Only the additional tracks depend on the optional front layout.
+   originalZips.material.color.set(d.metal);
    n.Zippers.visible=d.frontPocket!==false;
    const layout=layouts[d.zipperLayout];
    basic.visible=layout!=='Vertical';

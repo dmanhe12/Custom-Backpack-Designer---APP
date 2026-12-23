@@ -182,7 +182,7 @@ void main() {
           for (
             int n = 0;
             n < 40 &&
-                find.byType(CircularProgressIndicator).evaluate().isNotEmpty;
+                find.byIcon(Icons.hourglass_empty).evaluate().isNotEmpty;
             n++
           ) {
             await t.runAsync(
@@ -190,11 +190,9 @@ void main() {
             );
             await t.pump();
           }
-          expect(find.byType(CircularProgressIndicator), findsNothing);
+          expect(find.byIcon(Icons.hourglass_empty), findsNothing);
           expect(
-            find.byWidgetPredicate(
-              (w) => w is CustomPaint && w.painter is BagPainter,
-            ),
+            find.byIcon(Icons.broken_image_outlined),
             findsNothing,
           );
           await t.runAsync(() async {

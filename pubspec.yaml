@@ -68,9 +68,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/poster.png
-    - assets/models/laptop.mesh
-    - assets/models/sport.mesh
-    - assets/models/mini.mesh
+    - assets/models/
     - assets/textures/
     - assets/laptop/sticker0.png
     - assets/laptop/sticker1.png

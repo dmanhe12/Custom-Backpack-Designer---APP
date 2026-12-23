@@ -15,7 +15,7 @@ import 'design.dart';
 
 // LE: metadata length, vertex count, padded JSON ranges, XYZ + normals, triangle indices.
 class _Mesh {
-  _Mesh(ByteData data) {
+  _Mesh(ByteData data, ByteData pouch) {
     final start = 8 + data.getUint32(0, Endian.little);
     ranges = jsonDecode(
       utf8.decode(Uint8List.sublistView(data, 8, start)),
@@ -25,6 +25,48 @@ class _Mesh {
     faces = Uint16List.sublistView(data, start + 24 * count);
     final sport = ranges.containsKey('Front_Pocket');
     final verts = vertices.toList(), indices = faces.toList();
+    // Anchor the paired cases to the front surface of this particular shell.
+    double surface(double center) {
+      var depth = 0.0;
+      for (final part in ['Body', 'Front', 'Front_Pocket']) {
+        final range = ranges[part] as List?;
+        if (range == null) continue;
+        for (int i = range[0]; i < range[0] + range[1]; i++) {
+          if (vertices[i * 6].abs() < .18 &&
+              (vertices[i * 6 + 2] - center).abs() < .105) {
+            depth = math.max(depth, -vertices[i * 6 + 1]);
+          }
+        }
+      }
+      return depth + .026;
+    }
+
+    upperDepth = surface(.115);
+    lowerDepth = surface(-.215);
+    final n = pouch.getUint32(0, Endian.little);
+    final points = Float32List.sublistView(pouch, 4, 4 + 24 * n);
+    final triangles = Uint16List.sublistView(pouch, 4 + 24 * n);
+    for (final side in [-1, 1]) {
+      final first = verts.length ~/ 6;
+      ranges[side < 0 ? 'CaseL' : 'CaseR'] = [first, n];
+      for (int j = 0; j < points.length; j += 6) {
+        verts.addAll([
+          side * (.105 - points[j] * .133),
+          points[j + 1] * .10,
+          points[j + 2] * .136,
+          -side * points[j + 3],
+          points[j + 4],
+          points[j + 5],
+        ]);
+      }
+      for (int j = 0; j < triangles.length; j += 3) {
+        indices.addAll([
+          first + triangles[j],
+          first + triangles[j + (side < 0 ? 1 : 2)],
+          first + triangles[j + (side < 0 ? 2 : 1)],
+        ]);
+      }
+    }
     void zipper(
       String id,
       double x,
@@ -79,11 +121,14 @@ class _Mesh {
     vertices = Float32List.fromList(verts);
     faces = Uint16List.fromList(indices);
   }
+  late final double upperDepth, lowerDepth;
   late final Map<String, dynamic> ranges;
   late Float32List vertices;
   late Uint16List faces;
 
   static const fabricParts = {
+    'CaseL',
+    'CaseR',
     'Body',
     'Bottom',
     'BackPanel',
@@ -117,6 +162,8 @@ class _Mesh {
             'Bottom',
             'BackPanel',
             if (accent) ...[
+              'CaseL',
+              'CaseR',
               'Front',
               'Front_Pocket',
               'Bottle_Pocket',
@@ -211,17 +258,28 @@ class LaptopPreview extends StatelessWidget {
   final Design design;
   final Widget fallback;
   final double angle, pitch;
-  static final _mini = rootBundle
-      .load('assets/models/mini.mesh')
-      .then(_Mesh.new);
-  static Future<_Mesh> _meshFor(Design d) => d.mini
-      ? _mini
-      : d.sport
-      ? _sport
-      : _asset;
-  static final _sport = rootBundle
-      .load('assets/models/sport.mesh')
-      .then(_Mesh.new);
+  static final _case = rootBundle.load('assets/models/front_case.bin');
+  static final _models = <String, Future<_Mesh>>{};
+  static Future<_Mesh> _meshFor(Design d) {
+    final file = switch (d.model) {
+      'Urban Patchwork' => 'urban',
+      'Cầu lông' => 'badminton',
+      'Sunbeam Adventure' => 'sunbeam',
+      'Rolltop Wide' => 'wide',
+      'Rolltop' => 'Rolltop',
+      schoolModel => 'Mint',
+      'Thể thao' => 'sport',
+      'Mini' => 'mini',
+      'Laptop' => 'laptop',
+      _ => throw ArgumentError(d.model),
+    };
+    return _models.putIfAbsent(
+      file,
+      () async =>
+          _Mesh(await rootBundle.load('assets/models/$file.mesh'), await _case),
+    );
+  }
+
   static Future<CustomPainter> painterFor(
     Design d,
     double angle, {
@@ -236,16 +294,13 @@ class LaptopPreview extends StatelessWidget {
     (await panelImages(d.material, d.sticker, d.pattern)).$2,
   );
 
-  static final _asset = rootBundle
-      .load('assets/models/laptop.mesh')
-      .then(_Mesh.new);
   @override
   Widget build(BuildContext context) => FutureBuilder<_Mesh>(
     key: ValueKey(design.model),
     future: _meshFor(design),
     builder: (context, s) {
       if (s.hasError) return fallback;
-      if (!s.hasData) return const Center(child: CircularProgressIndicator());
+      if (!s.hasData) return const Center(child: Icon(Icons.hourglass_empty));
       return FutureBuilder<PanelImages>(
         key: ValueKey((design.material, design.pattern, design.sticker)),
         future: panelImages(design.material, design.sticker, design.pattern),
@@ -325,7 +380,8 @@ class _LaptopPainter extends CustomPainter {
             ? Color.lerp(body, Colors.black, .35)!
             : accentColorByName(custom).color;
       }
-      final range = mesh.ranges[name] as List;
+      final range = mesh.ranges[name] as List?;
+      if (range == null) return;
       final first = range[0] as int;
       final end = first + (range[1] as int);
       final spec = glossiness < 0 ? gloss : glossiness;
@@ -349,7 +405,7 @@ class _LaptopPainter extends CustomPainter {
       // Painter sorting uses triangle centers. Bias overlapping fabric toward
       // the viewer only on the side where it is sewn to the backpack.
       final miniShell =
-          d.mini &&
+          (d.mini || d.imported) &&
           const {
             'Body',
             'Bottom',
@@ -453,7 +509,7 @@ class _LaptopPainter extends CustomPainter {
         if (miniShell && y > .14) {
           final weight = ((y - .14) / .07).clamp(0.0, 1.0);
           x += (x - (x > 0 ? .19 : -.19)) * (d.strapWidthScale - 1) * weight;
-        } else if (!d.mini && name.startsWith('Strap')) {
+        } else if (!d.mini && !d.imported && name.startsWith('Strap')) {
           final center = d.sport
               ? (name == 'Strap_Right' ? .143 : -.145)
               : (name == 'Strap_R' ? .197 : -.197);
@@ -475,6 +531,11 @@ class _LaptopPainter extends CustomPainter {
           x *= (d.pocket == 'Không gắn' && d.leftPocket == 'Không gắn')
               ? .84
               : 1 + .24 * (sp - 1);
+        }
+        if (name == 'CaseL' || name == 'CaseR') {
+          final above = d.casePosition == 'Trên';
+          h += above ? .115 : -.215;
+          y -= above ? mesh.upperDepth : mesh.lowerDepth;
         }
         final z = -s * x - c * y;
         pos[i * 2] = k * (c * x - s * y);
@@ -505,11 +566,16 @@ class _LaptopPainter extends CustomPainter {
     }
 
     part('Body', body);
+    if (d.casePosition != 'Không gắn') {
+      part('CaseL', accent);
+      part('CaseR', accent);
+    }
     if (d.charm) {
       part('Pendant${d.charmId}', Colors.white);
     }
     if (!d.mini) {
-      if (d.zipperLayout != 'Dọc nhanh') {
+      if (d.zipperLayout != 'Dọc nhanh' &&
+          !(d.imported && d.zipperLayout == 'Cơ bản')) {
         part('BasicRoll', zip, frontPart: true, glossiness: .7);
       }
       if (['Hai tầng', 'Đa ngăn'].contains(d.zipperLayout)) {
@@ -519,7 +585,7 @@ class _LaptopPainter extends CustomPainter {
         part('VerticalRoll', zip, frontPart: true, glossiness: .7);
       }
     }
-    if (d.sport || d.mini) {
+    if (d.sport || d.mini || d.imported) {
       part('Bottom', body);
       part('BackPanel', body);
       for (final name in ['Handle', 'Strap_Left', 'Strap_Right']) {

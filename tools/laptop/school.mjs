@@ -17,6 +17,61 @@ function requirePart(scene,name){
   return node;
 }
 
+// The original pulls and teeth are sculpted into the fabric. Clip the
+// triangles in bind space, keeping both sides of each cut on the same skin.
+// Coordinates below refer to Mint.glb, before display scaling.
+const hardware=[
+  // Twin pulls on the main compartment.
+  ...[-1,1].map(sign=>[
+    ({y})=>y-.598, ({y})=>.803-y, ({z})=>z-.345,
+    ({x,y})=>.028-Math.abs(sign*x-(.065+Math.max(0,.76-y)*.40)),
+    ({y,z})=>z-(.384+(.78-y)*1.14),
+  ]),
+  // Slider and hanging pull on the upper pocket.
+  [({y})=>y-.224,({y})=>.548-y,({z})=>z-.54,
+   ({x,y})=>.032-Math.abs(x+.403-(y-.23)*.099-Math.max(0,y-.47)*.32),
+   ({y,z})=>z-(.626-(y-.23)*.255)],
+  // Lower pocket pull.
+  [({y})=>y+.609,({y})=>-.245-y,
+   ({x,y})=>.031-Math.abs(x+.479-(y+.60)*.103-Math.max(0,y+.375)*.30),
+   ({y,z})=>z-(.738-(y+.6)*.19)],
+  // Narrow tracks follow the horizontal ridges across the two pockets.
+  [({x})=>.375-Math.abs(x),({z})=>z-.53,
+   ({x,y})=>y-.503-.08*x*x,({x,y})=>.52+.08*x*x-y],
+  [({x})=>.414-Math.abs(x),({z})=>z-.7,
+   ({x,y})=>y+.303-.11*x*x,({x,y})=>-.284+.11*x*x-y],
+];
+
+function cutHardware(poly,emitFabric,emitMetal){
+  function cut(face,index){
+    while(index<hardware.length){
+      const bounds=hardware[index++];
+      if(bounds.some(fn=>face.every(v=>fn(v.p)<=0)))continue;
+      for(const fn of bounds){
+        const inside=[],outside=[];
+        for(let i=0;i<face.length;i++){
+          const a=face[i],b=face[(i+1)%face.length];
+          const da=fn(a.p),db=fn(b.p);
+          if(da>=0)inside.push(a);
+          if(da<=0)outside.push(a);
+          if(da*db<0){
+            const t=da/(da-db);
+            const v={p:a.p.clone().lerp(b.p,t),n:a.n.clone().lerp(b.n,t).normalize()};
+            inside.push(v);outside.push(v);
+          }
+        }
+        if(outside.length>=3)cut(outside,index);
+        if(inside.length<3)return;
+        face=inside;
+      }
+      emitMetal(face);
+      return;
+    }
+    emitFabric(face);
+  }
+  cut(poly,0);
+}
+
 // Weld the original panels before cutting new colour boundaries. Smooth
 // only the selection field, never the silhouette or the zipper details.
 function panels(scene){
@@ -67,8 +122,17 @@ function panels(scene){
     // The full carry handle extends beyond the original center panel.
     v.strap=Math.max(v.strap,Math.min(.5,(y-.8)*25,(.29-z)*15),Math.min(.5,(-.275-z)*30));
   }
+  const metal=new T.Mesh(new T.BufferGeometry(),new T.MeshStandardMaterial());
+  metal.name='Original_Zippers';
+  requirePart(scene,'Body').parent.add(metal);
+  names.push(metal.name);
   const buffers=Object.fromEntries(names.map(k=>[k,{ids:new Map(),pos:[],norm:[],indices:[]}]));
   function emit(name,poly){
+    if((name==='Body'||name==='Front_Pocket')&&poly.some(v=>v.p.z>.34)){
+      cutHardware(poly,f=>append(name,f),f=>append(metal.name,f));
+    }else append(name,poly);
+  }
+  function append(name,poly){
     const b=buffers[name];
     const idx=poly.map(({p,n})=>{
       const k=p.toArray().join(',');

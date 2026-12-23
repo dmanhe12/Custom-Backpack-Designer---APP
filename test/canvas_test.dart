@@ -5,7 +5,6 @@ import 'dart:ui' as ui;
 import 'package:custom_backpack_designer/canvas_weave.dart';
 import 'package:custom_backpack_designer/design.dart';
 import 'package:custom_backpack_designer/laptop_preview.dart';
-import 'package:custom_backpack_designer/preview.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -18,9 +17,7 @@ void main() {
         final hashes = <int>{};
         for (final color in ['Kem', 'Navy']) {
           final design = Design(product.id, color: color);
-          final painter = design.sport || design.laptop
-              ? await LaptopPreview.painterFor(design, -.55)
-              : BagPainter(design, -.55);
+          final painter = await LaptopPreview.painterFor(design, -.55);
           final recorder = ui.PictureRecorder();
           painter.paint(ui.Canvas(recorder), const ui.Size.square(520));
           final picture = recorder.endRecording();

@@ -836,10 +836,7 @@ class _ShopHomeState extends State<ShopHome> {
                             p.id,
                             color: activeColor,
                           );
-                          final is3D =
-                              p.id == 'Laptop' ||
-                              p.id == 'Thể thao' ||
-                              p.id == schoolModel;
+                          final is3D = catalogProducts.contains(p);
                           return SizedBox(
                             width: cardW,
                             child: InkWell(

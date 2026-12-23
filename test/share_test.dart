@@ -24,7 +24,7 @@ void main() {
 
       final summary = formatDesignSummary(design);
       expect(summary, contains('Đi học nâng cấp'));
-      expect(summary, contains('Campus (18 lít)'));
+      expect(summary, contains('Urban Patchwork (18 lít)'));
       expect(summary, contains('Navy'));
       expect(summary, contains('Túi khóa kéo'));
       expect(summary, contains('Móc khóa'));

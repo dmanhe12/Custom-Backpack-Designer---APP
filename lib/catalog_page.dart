@@ -222,7 +222,7 @@ class _CatalogPageState extends State<CatalogPage> {
                 subtitle: Text('${p.liters} lít · ${money(p.basePrice)}'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => open(
-                  p.id == 'Mini' || Design(p.id).schoolAsset != null
+                  p.id == 'Mini' || Design(p.id).imported
                       ? Design(p.id)
                       : Design(
                           p.id,
@@ -547,7 +547,6 @@ class _CatalogPageState extends State<CatalogPage> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final is3D = p.id == 'Laptop' || p.id == 'Thể thao' || p.id == schoolModel;
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -609,7 +608,7 @@ class _CatalogPageState extends State<CatalogPage> {
                         ),
                       ),
                     ),
-                    if (is3D) ...[
+                    ...[
                       const SizedBox(width: 6),
                       Container(
                         padding: const EdgeInsets.symmetric(

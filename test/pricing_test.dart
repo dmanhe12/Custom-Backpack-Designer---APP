@@ -26,12 +26,13 @@ void main() {
   group('Danh mục sản phẩm (Catalog Data)', () {
     test('Có đủ hai mẫu Campus và Laptop với thông tin giá gốc, dung tích, vị trí gắn', () {
       expect(catalogProducts.map((p) => p.id).toSet(), {
-        'Campus',
+        'Urban Patchwork',
         'Laptop',
         'Thể thao',
         'Mini',
-        'Metro',
-        'Trail',
+        'Cầu lông',
+        'Sunbeam Adventure',
+        'Rolltop Wide',
         'Rolltop',
         schoolModel,
       });
