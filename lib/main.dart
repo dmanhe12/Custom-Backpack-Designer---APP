@@ -22,49 +22,75 @@ class _AppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
     final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xff1b4d3e),
-      surface: const Color(0xfff7f5f0),
+      seedColor: const Color(0xffd51243),
+      primary: const Color(0xffd51243),
+      surface: Colors.white,
     );
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'PackCraft · Cửa hàng Balo Thiết Kế',
+      title: 'PackCraft · Cửa hàng Balo Thiết Kế 3D',
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: scheme,
-        scaffoldBackgroundColor: const Color(0xfff7f5f0),
+        scaffoldBackgroundColor: Colors.white,
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xfff7f5f0),
+          backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           centerTitle: false,
+          foregroundColor: Color(0xff040404),
+          shape: Border(bottom: BorderSide(color: Color(0xffededed))),
         ),
         cardTheme: CardThemeData(
           color: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: BorderSide(
-              color: scheme.outlineVariant.withValues(alpha: 0.7),
-            ),
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: Color(0xffededed)),
           ),
         ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            backgroundColor: const Color(0xffd51243),
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(10),
             ),
+            textStyle: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+        chipTheme: ChipThemeData(
+          backgroundColor: const Color(0xfff6f6f6),
+          selectedColor: const Color(0xfffff0f4),
+          side: const BorderSide(color: Color(0xffe8e8e8)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          labelStyle: const TextStyle(
+            color: Color(0xff111111),
+            fontWeight: FontWeight.w500,
           ),
         ),
         navigationBarTheme: NavigationBarThemeData(
           backgroundColor: Colors.white,
-          indicatorColor: scheme.primaryContainer,
-          elevation: 3,
+          surfaceTintColor: Colors.transparent,
+          indicatorColor: const Color(0xffffedf1),
+          elevation: 0,
+          labelTextStyle: WidgetStateProperty.resolveWith(
+            (states) => TextStyle(
+              fontSize: 12,
+              fontWeight: states.contains(WidgetState.selected)
+                  ? FontWeight.w700
+                  : FontWeight.w500,
+              color: states.contains(WidgetState.selected)
+                  ? const Color(0xffd51243)
+                  : const Color(0xff666666),
+            ),
+          ),
         ),
       ),
       darkTheme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xff578b76),
+          seedColor: const Color(0xffd51243),
           brightness: Brightness.dark,
         ),
       ),
