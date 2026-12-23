@@ -163,6 +163,65 @@ class _CatalogPageState extends State<CatalogPage> {
   Design displayDesign(BackpackProduct product) =>
       showcaseDesign(product, cardColors[product.id]);
 
+  Design displayListing(StoreListing item) =>
+      item.buildDesign(cardColors[item.id]);
+
+  void showListing(StoreListing item) {
+    final design = displayListing(item);
+    final product = item.product;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                height: 180,
+                color: product.previewBgColor,
+                child: BagPreview(design, -.45),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                item.name,
+                style: Theme.of(sheet).textTheme.headlineSmall,
+              ),
+              Text(
+                '${item.liters} lít · Màu ${design.color} · ${money(design.total)}',
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Chất liệu ${design.material} · Ngăn trước ${design.accentColor} · Quai ${design.strapColor} · Khóa ${design.zipper}',
+              ),
+              const SizedBox(height: 8),
+              Text(item.description),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () {
+                  Navigator.pop(sheet);
+                  open(design);
+                },
+                child: const Text('Tùy chỉnh mẫu này'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(sheet);
+                  addCart(design);
+                },
+                icon: const Icon(Icons.shopping_bag_outlined),
+                label: const Text('Thêm vào giỏ'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void showProduct(BackpackProduct product) {
     final design = displayDesign(product);
     showModalBottomSheet<void>(
@@ -229,8 +288,13 @@ class _CatalogPageState extends State<CatalogPage> {
             'Chọn dáng cặp để bắt đầu',
             style: Theme.of(context).textTheme.headlineSmall,
           ),
+          const SizedBox(height: 4),
+          Text(
+            '${studioModels.length} mẫu balo 3D chuẩn để bạn tự phối màu, chất liệu và phụ kiện',
+            style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
+          ),
           const SizedBox(height: 12),
-          for (final p in catalogProducts)
+          for (final p in studioModels)
             Card(
               child: ListTile(
                 leading: SizedBox(
@@ -320,25 +384,25 @@ class _CatalogPageState extends State<CatalogPage> {
     persist();
   }
 
-  List<BackpackProduct> get _filteredProducts {
+  List<StoreListing> get _filteredListings {
     final q = searchQuery.trim().toLowerCase();
     final prices = {
-      for (final p in catalogProducts) p.id: displayDesign(p).total,
+      for (final item in storeListings) item.id: displayListing(item).total,
     };
-    final results = catalogProducts.where((p) {
-      if (likedOnly && !shop.favorites.contains(p.id)) return false;
-      if (maxPrice != null && prices[p.id]! > maxPrice!) return false;
-      if (minCapacity != null && p.liters < minCapacity!) return false;
-      if (filterColor != null && showcaseColors(p).first != filterColor) {
+    final results = storeListings.where((item) {
+      if (likedOnly && !shop.favorites.contains(item.id)) return false;
+      if (maxPrice != null && prices[item.id]! > maxPrice!) return false;
+      if (minCapacity != null && item.liters < minCapacity!) return false;
+      if (filterColor != null && item.swatches.first != filterColor) {
         return false;
       }
       final matchCategory =
-          selectedCategory == 'Tất cả' || p.category == selectedCategory;
+          selectedCategory == 'Tất cả' || item.category == selectedCategory;
       final matchQuery =
           q.isEmpty ||
-          p.name.toLowerCase().contains(q) ||
-          p.tagline.toLowerCase().contains(q) ||
-          p.description.toLowerCase().contains(q);
+          item.name.toLowerCase().contains(q) ||
+          item.tagline.toLowerCase().contains(q) ||
+          item.description.toLowerCase().contains(q);
       return matchCategory && matchQuery;
     }).toList();
     if (sort == 'Giá tăng') {
@@ -588,6 +652,151 @@ class _CatalogPageState extends State<CatalogPage> {
                   if (!compact)
                     IconButton.filledTonal(
                       tooltip: 'Thiết kế ${p.name}',
+                      style: IconButton.styleFrom(
+                        backgroundColor: colors.surface,
+                        foregroundColor: colors.onSurface,
+                        minimumSize: const Size.square(34),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: const Icon(Icons.edit_outlined, size: 17),
+                      onPressed: () => open(d),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget listingCard(StoreListing item, {bool compact = false}) {
+    final p = item.product;
+    final liked = shop.favorites.contains(item.id);
+    final d = displayListing(item);
+    final swatches = item.swatches;
+    return Material(
+      color: colors.onSurface.withValues(alpha: .035),
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => showListing(item),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
+              children: [
+                Container(
+                  height: compact ? 113 : 148,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        p.previewBgColor.withValues(alpha: .42),
+                        p.previewBgColor.withValues(alpha: .12),
+                      ],
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
+                    child: BagPreview(d, -.34),
+                  ),
+                ),
+                Positioned(
+                  right: 0,
+                  top: 0,
+                  child: IconButton(
+                    tooltip: liked ? 'Bỏ yêu thích' : 'Yêu thích',
+                    iconSize: 21,
+                    icon: Icon(
+                      liked ? Icons.favorite : Icons.favorite_border,
+                      color: liked ? colors.primary : colors.onSurfaceVariant,
+                    ),
+                    onPressed: () {
+                      if (!shop.favorites.add(item.id)) {
+                        shop.favorites.remove(item.id);
+                      }
+                      updateShop();
+                    },
+                  ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final name in swatches)
+                      Tooltip(
+                        key: ValueKey('swatch-${item.id}-$name'),
+                        message: name,
+                        child: InkWell(
+                          onTap: () =>
+                              setState(() => cardColors[item.id] = name),
+                          child: Padding(
+                            padding: const EdgeInsets.all(6),
+                            child: Container(
+                              width: 15,
+                              height: 15,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: p.colorByName(name).color,
+                                border: Border.all(
+                                  color: colors.surface,
+                                  width: 1,
+                                ),
+                                boxShadow: name == d.color
+                                    ? [
+                                        BoxShadow(
+                                          color: colors.primary,
+                                          spreadRadius: 1.4,
+                                        ),
+                                      ]
+                                    : null,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(11, 4, 8, 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${item.name} · ${item.liters} lít',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                          ),
+                        ),
+                        Text(
+                          money(d.total),
+                          style: TextStyle(
+                            color: colors.primary,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (!compact)
+                    IconButton.filledTonal(
+                      tooltip: 'Thiết kế ${item.name}',
                       style: IconButton.styleFrom(
                         backgroundColor: colors.surface,
                         foregroundColor: colors.onSurface,
@@ -866,8 +1075,7 @@ class _CatalogPageState extends State<CatalogPage> {
                     [
                       null,
                       ...{
-                        for (final p in catalogProducts)
-                          showcaseColors(p).first,
+                        for (final item in storeListings) item.swatches.first,
                       },
                     ],
                     shade,
@@ -902,7 +1110,7 @@ class _CatalogPageState extends State<CatalogPage> {
   }
 
   Widget store() {
-    final items = _filteredProducts;
+    final items = _filteredListings;
     final active =
         maxPrice != null ||
         minCapacity != null ||
@@ -1024,7 +1232,7 @@ class _CatalogPageState extends State<CatalogPage> {
         if (items.isEmpty)
           empty('Không tìm thấy balo phù hợp', 'Xóa bộ lọc', () => goStore())
         else
-          grid([for (final p in items) productCard(p)]),
+          grid([for (final item in items) listingCard(item)]),
       ],
     );
   }
@@ -1185,8 +1393,8 @@ class _CatalogPageState extends State<CatalogPage> {
                 )
               else
                 grid([
-                  for (final p in catalogProducts)
-                    if (shop.favorites.contains(p.id)) productCard(p),
+                  for (final item in storeListings)
+                    if (shop.favorites.contains(item.id)) listingCard(item),
                 ]),
             ],
           ),

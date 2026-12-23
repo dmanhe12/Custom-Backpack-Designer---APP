@@ -458,22 +458,13 @@ class _DesignerState extends State<Designer> {
   }
 
   void _selectBodyColor(String colorName) {
-    final hadRainCover = d.rainCover;
     change(
       () {
         d.color = colorName;
-        if (hadRainCover) d.rainCover = false;
       },
       focusPart: 'Thân cặp',
       targetAngle: -.42,
     );
-    if (hadRainCover && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Đã tạm ẩn áo trùm mưa để bạn xem rõ màu thân mới.'),
-        ),
-      );
-    }
   }
 
   void _randomizeColors() {
@@ -489,7 +480,6 @@ class _DesignerState extends State<Designer> {
         d.strapColor =
             defaultStrapColors[rng.nextInt(defaultStrapColors.length)].name;
         d.zipper = defaultZippers[rng.nextInt(defaultZippers.length)].name;
-        if (d.rainCover) d.rainCover = false;
       },
       focusPart: 'Thân cặp',
       targetAngle: -.42,
@@ -756,7 +746,6 @@ class _DesignerState extends State<Designer> {
     final selectedMaterial = materialByName(d.material);
     final charmAccessory = product.accessoryById('charm');
     final waterBottleAccessory = product.accessoryById('waterBottle');
-    final rainCoverAccessory = product.accessoryById('rainCover');
     final reflectiveAccessory = product.accessoryById('reflective');
     final chestStrapAccessory = product.accessoryById('chestStrap');
     final backZipAccessory = product.accessoryById('backZip');
@@ -1627,17 +1616,6 @@ class _DesignerState extends State<Designer> {
                           ),
                         ],
                       ),
-                      if (rainCoverAccessory != null)
-                        accessory(
-                          rainCoverAccessory,
-                          d.rainCover,
-                          Icons.umbrella_outlined,
-                          (v) => change(
-                            () => d.rainCover = v,
-                            focusPart: 'Thân cặp',
-                            targetAngle: -.42,
-                          ),
-                        ),
                     ],
                   ),
                 ),

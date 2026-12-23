@@ -474,13 +474,6 @@ const _charm = AccessoryOption(
 
 const _sharedAccessories = [
   AccessoryOption(
-    id: 'rainCover',
-    name: 'Áo trùm mưa',
-    slot: AttachSlot.frontLower,
-    surcharge: 60000,
-    description: 'Áo phủ chống nước toàn bộ thân balo khi trời mưa.',
-  ),
-  AccessoryOption(
     id: 'reflective',
     name: 'Dải phản quang',
     slot: AttachSlot.frontLower,
@@ -715,3 +708,16 @@ BackpackProduct productById(String modelId) => catalogProducts.firstWhere(
   (p) => p.id == canonicalModel(modelId),
   orElse: () => catalogProducts.first,
 );
+
+/// 5 dáng model 3D chuẩn dành cho màn Tự thiết kế.
+const List<String> studioModelIds = [
+  'Urban Patchwork',
+  'Laptop',
+  'Thể thao',
+  'Mini',
+  'Rolltop',
+];
+
+List<BackpackProduct> get studioModels => [
+  for (final id in studioModelIds) productById(id),
+];

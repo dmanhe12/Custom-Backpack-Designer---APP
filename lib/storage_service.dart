@@ -155,7 +155,7 @@ class StorageService {
       charmId: readCharmId(extra['charmId']),
       charmPos: (extra['charmPos'] as String?) ?? 'Trái',
       waterBottle: (extra['waterBottle'] as bool?) ?? false,
-      rainCover: (extra['rainCover'] as bool?) ?? false,
+      rainCover: false,
       reflective: (extra['reflective'] as bool?) ?? false,
       chestStrap: (extra['chestStrap'] as bool?) ?? false,
       backZip: (extra['backZip'] as bool?) ?? false,

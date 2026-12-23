@@ -67,11 +67,96 @@ class _Mesh {
         ]);
       }
     }
+    // Collect front-surface triangles so every zipper conforms tightly to the
+    // exact curved shell/pocket of this model instead of floating in mid-air.
+    final surfaceTris = <int>[];
+    final surfaceRanges = <List<int>>[];
+    for (final name in ['Front_Pocket', 'Front', 'Body']) {
+      final r = ranges[name] as List?;
+      if (r != null) {
+        surfaceRanges.add([r[0] as int, (r[0] as int) + (r[1] as int)]);
+      }
+    }
+    bool inSurface(int idx) {
+      for (final r in surfaceRanges) {
+        if (idx >= r[0] && idx < r[1]) return true;
+      }
+      return false;
+    }
+
+    for (int t = 0; t < faces.length; t += 3) {
+      final a = faces[t], b = faces[t + 1], c = faces[t + 2];
+      if (inSurface(a) && inSurface(b) && inSurface(c)) {
+        surfaceTris.add(t);
+      }
+    }
+
+    double frontDepthAt(double px, double pz) {
+      var best = -1e9;
+      for (final t in surfaceTris) {
+        final i0 = faces[t] * 6, i1 = faces[t + 1] * 6, i2 = faces[t + 2] * 6;
+        final x0 = vertices[i0], z0 = vertices[i0 + 2];
+        final x1 = vertices[i1], z1 = vertices[i1 + 2];
+        final x2 = vertices[i2], z2 = vertices[i2 + 2];
+        if (px < math.min(x0, math.min(x1, x2)) - 1e-4 ||
+            px > math.max(x0, math.max(x1, x2)) + 1e-4 ||
+            pz < math.min(z0, math.min(z1, z2)) - 1e-4 ||
+            pz > math.max(z0, math.max(z1, z2)) + 1e-4) {
+          continue;
+        }
+        final det = (z1 - z2) * (x0 - x2) + (x2 - x1) * (z0 - z2);
+        if (det.abs() < 1e-9) continue;
+        final w0 = ((z1 - z2) * (px - x2) + (x2 - x1) * (pz - z2)) / det;
+        final w1 = ((z2 - z0) * (px - x2) + (x0 - x2) * (pz - z2)) / det;
+        final w2 = 1.0 - w0 - w1;
+        if (w0 >= -1e-3 && w1 >= -1e-3 && w2 >= -1e-3) {
+          final y =
+              w0 * vertices[i0 + 1] +
+              w1 * vertices[i1 + 1] +
+              w2 * vertices[i2 + 1];
+          if (-y > best) best = -y;
+        }
+      }
+      if (best > -1e8) return best;
+      var nearestDist = 1e9;
+      var fallback = 0.25;
+      for (final r in surfaceRanges) {
+        for (int i = r[0]; i < r[1]; i++) {
+          final dx = vertices[i * 6] - px;
+          final dz = vertices[i * 6 + 2] - pz;
+          final dist = dx * dx + dz * dz;
+          if (dist < nearestDist) {
+            nearestDist = dist;
+            fallback = -vertices[i * 6 + 1];
+          }
+        }
+      }
+      return fallback;
+    }
+
+    final fpRange =
+        (ranges['Front_Pocket'] ?? ranges['Front'] ?? ranges['Body']) as List;
+    var fpMinX = 1e9, fpMaxX = -1e9, fpMinZ = 1e9, fpMaxZ = -1e9;
+    for (
+      int i = fpRange[0] as int;
+      i < (fpRange[0] as int) + (fpRange[1] as int);
+      i++
+    ) {
+      final vx = vertices[i * 6], vz = vertices[i * 6 + 2];
+      if (vx < fpMinX) fpMinX = vx;
+      if (vx > fpMaxX) fpMaxX = vx;
+      if (vz < fpMinZ) fpMinZ = vz;
+      if (vz > fpMaxZ) fpMaxZ = vz;
+    }
+    final fpCx = (fpMinX + fpMaxX) / 2;
+    final fpCz = (fpMinZ + fpMaxZ) / 2;
+    final fpW = fpMaxX - fpMinX;
+    final fpH = fpMaxZ - fpMinZ;
+
     void zipper(
       String id,
       double x,
       double h,
-      double depth,
       double length, {
       bool vertical = false,
     }) {
@@ -79,10 +164,18 @@ class _Mesh {
       ranges[id] = [first, zipPoints.length ~/ 3];
       for (int i = 0; i < zipPoints.length; i += 3) {
         final u = zipPoints[i] * length, v = zipPoints[i + 1] * length;
+        final px = x + (vertical ? -v : u);
+        final pz = h + (vertical ? u : v);
+        final trackX = vertical ? x : px;
+        final trackZ = vertical ? pz : h;
+        final depth = math.max(
+          frontDepthAt(trackX, trackZ),
+          frontDepthAt(px, pz),
+        );
         verts.addAll([
-          x + (vertical ? -v : u),
+          px,
           -depth - zipPoints[i + 2] * length,
-          h + (vertical ? u : v),
+          pz,
           0,
           -1,
           0,
@@ -92,13 +185,25 @@ class _Mesh {
     }
 
     if (sport) {
-      zipper('BasicRoll', 0, .018, .302, .36);
-      zipper('ExtraRoll', 0, -.112, .303, .34);
-      zipper('VerticalRoll', .114, -.18, .304, .22, vertical: true);
+      zipper('BasicRoll', fpCx, fpMaxZ - math.min(fpH * .20, .08), fpW * .72);
+      zipper('ExtraRoll', fpCx, fpMinZ + fpH * .44, fpW * .70);
+      zipper(
+        'VerticalRoll',
+        fpMaxX - fpW * .24,
+        fpCz,
+        math.min(fpH * .65, .22),
+        vertical: true,
+      );
     } else {
-      zipper('BasicRoll', 0, -.054, .346, .405);
-      zipper('ExtraRoll', 0, .089, .288, .397);
-      zipper('VerticalRoll', .175, -.157, .346, .25, vertical: true);
+      zipper('BasicRoll', fpCx, fpMaxZ - fpH * .19, fpW * .80);
+      zipper('ExtraRoll', fpCx, fpMaxZ + .058, fpW * .80);
+      zipper(
+        'VerticalRoll',
+        fpMaxX - fpW * .20,
+        fpCz,
+        math.min(fpH * .60, .25),
+        vertical: true,
+      );
     }
     for (int id = 0; id < charmNames.length; id++) {
       final charm = CharmMesh(id);
@@ -588,7 +693,7 @@ class _LaptopPainter extends CustomPainter {
         part('BasicRoll', zip, frontPart: true, glossiness: .7);
       }
       if (['Hai tầng', 'Đa ngăn'].contains(d.zipperLayout)) {
-        part('ExtraRoll', zip, frontPart: d.sport, glossiness: .7);
+        part('ExtraRoll', zip, frontPart: d.sport || d.imported, glossiness: .7);
       }
       if (['Dọc nhanh', 'Đa ngăn'].contains(d.zipperLayout)) {
         part('VerticalRoll', zip, frontPart: true, glossiness: .7);
