@@ -9,6 +9,22 @@ void main() {
     expect(Design.fromJson(map).interior, defaultInterior);
     expect(readInterior([0, -1, 2, 3]).map((p) => p.type), [0, 2, 3]);
   });
+  test('Every pocket has a physical and proportional minimum', () {
+    for (final liters in [12, 18, 24]) {
+      final guide = PocketGuide(liters);
+      for (int t = 0; t < 6; t++) {
+        final size = guide.enforce(t, Size.zero);
+        expect(size.width, greaterThanOrEqualTo(.25));
+        expect(size.height, greaterThanOrEqualTo(.25));
+        expect(guide.label(t, size), isNot(contains('Chưa đủ')));
+      }
+      for (final p in defaultInterior) {
+        final safe = guide.normalize(p);
+        expect(safe.rect.width, closeTo(p.rect.width, .00001));
+        expect(safe.rect.height, closeTo(p.rect.height, .00001));
+      }
+    }
+  });
   testWidgets('Edit and move pockets without changing exterior price', (
     tester,
   ) async {
@@ -46,57 +62,55 @@ void main() {
         isTrue,
       );
     }
-    await tester.tap(find.text('Túi lưới'));
-    await tester.pumpAndSettle();
-
-    expect(d.interior.first.type, 2);
+    expect(find.textContaining('Laptop 16'), findsOneWidget);
+    final a = find.byKey(const ValueKey('slot-0'));
     final pens = find.byKey(const ValueKey('slot-4'));
     final phone = find.byKey(const ValueKey('slot-5'));
-    final oldPhone = d.interior[5].rect;
     await tester.drag(pens, tester.getCenter(phone) - tester.getCenter(pens));
     await tester.pumpAndSettle();
-    expect(d.interior[4].rect.left, closeTo(oldPhone.left, .001));
-    expect(d.interior[5].rect.left, closeTo(.01, .001));
+    expect(d.interior[4].rect.top, closeTo(.5, .001));
     await tester.tap(find.byTooltip('Hoàn tác'));
     await tester.pumpAndSettle();
-    expect(d.interior[5].rect, oldPhone);
-    final a = find.byKey(const ValueKey('slot-0'));
-    await tester.drag(a, const Offset(165, 45));
+    await tester.tap(a);
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byKey(const ValueKey('resize')),
+      const Offset(-125, -165),
+    );
+    await tester.pumpAndSettle();
+    expect(draft!.interior.first.rect.width, closeTo(22 / 33, .001));
+    expect(d.interior.first.rect.height, closeTo(31 / 46, .001));
+    expect(find.textContaining('Laptop 13'), findsOneWidget);
+    await tester.drag(a, tester.getCenter(phone) - tester.getCenter(a));
     await tester.pumpAndSettle();
     expect(find.text('Ngăn không vừa'), findsOneWidget);
     await tester.tap(find.text('Giữ nguyên'));
     await tester.pumpAndSettle();
     expect(d.interior.first.side, 0);
-    await tester.drag(a, const Offset(165, 45));
+    await tester.tap(phone);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Thu nhỏ và đổi chỗ'));
+    await tester.tap(find.text('Ngăn laptop').last);
     await tester.pumpAndSettle();
-    expect(draft!.interior.first.side, 1);
-    expect(d.interior[6].side, 0);
-    expect(d.interior[6].rect.height, .30);
-    final width = d.interior.first.rect.width;
-    await tester.drag(
-      find.byKey(const ValueKey('resize')),
-      const Offset(-48, 24),
-    );
+    expect(find.text('Ngăn không vừa'), findsOneWidget);
+    await tester.tap(find.text('Giữ nguyên'));
     await tester.pumpAndSettle();
-    expect(d.interior.first.rect.width, lessThan(width));
+    expect(d.interior[5].type, 5);
+    await tester.tap(a);
+    await tester.pumpAndSettle();
     expect(d.copy().sameConfig(d), true);
-    expect(d.sameConfig(before), false);
     expect(d.total, before.total);
-    await tester.tap(find.text('Bỏ ngăn'));
+    await tester.tap(find.byKey(const ValueKey('delete-pocket')));
+    await tester.pumpAndSettle();
+    expect(d.interior.length, 5);
+    final sample = find.byKey(const ValueKey('catalog-2'));
+    await tester.drag(sample, left.center - tester.getCenter(sample));
     await tester.pumpAndSettle();
     expect(d.interior.length, 6);
-    await tester.tap(find.text('Túi lưới'));
-    await tester.pumpAndSettle();
-    if (find.text('Dùng chỗ trống').evaluate().isNotEmpty) {
-      await tester.tap(find.text('Dùng chỗ trống'));
-      await tester.pumpAndSettle();
-    }
-    expect(d.interior.length, 7);
+    expect(d.interior.last.type, 2);
+    expect(d.interior.last.side, 0);
     await tester.tap(find.byTooltip('Hoàn tác'));
     await tester.pumpAndSettle();
-    expect(d.interior.length, 6);
+    expect(d.interior.length, 5);
     await tester.tap(find.text('Bên ngoài'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('designer-stage')), findsOneWidget);

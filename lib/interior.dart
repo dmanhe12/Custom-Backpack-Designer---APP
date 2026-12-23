@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'design.dart';
 
 class InteriorDesigner extends StatefulWidget {
-  const InteriorDesigner(this.items, this.update, {super.key});
+  const InteriorDesigner(this.items, this.guide, this.update, {super.key});
+  final PocketGuide guide;
   final List<InnerPocket> items;
   final ValueChanged<List<InnerPocket>> update;
   @override
@@ -27,9 +28,28 @@ class _InteriorState extends State<InteriorDesigner> {
     final list = items.toList();
     if (valid && panel == null) {
       final p = list[selected];
-      list[selected] = (type: type, side: p.side, rect: p.rect);
+      final replacement = widget.guide.normalize((
+        type: type,
+        side: p.side,
+        rect: p.rect,
+      ));
+      if (!clear(replacement, {selected})) {
+        final free = vacancy(replacement, {selected});
+        if (!await confirmFit(
+              'Ngăn mới cần thêm diện tích để vừa ' +
+                  widget.guide.label(type, widget.guide.minimum(type)) +
+                  '.',
+              free == null ? null : 'Dùng chỗ trống',
+            ) ||
+            !mounted ||
+            free == null)
+          return;
+        list[selected] = free;
+      } else {
+        list[selected] = replacement;
+      }
     } else {
-      final size = defaultInterior.firstWhere((p) => p.type == type).rect.size;
+      final size = widget.guide.minimum(type);
       final center = at ?? const Offset(.5, .5);
       list.add((
         type: type,
@@ -41,10 +61,19 @@ class _InteriorState extends State<InteriorDesigner> {
         ),
       ));
       if (!clear(list.last, {})) {
-        final free = vacancy(list.last, {});
+        final desired = list.last;
+        final free =
+            vacancy(desired, {}) ??
+            vacancy((
+              type: type,
+              side: 1 - desired.side,
+              rect: desired.rect,
+            ), {});
         if (!await confirmFit(
               free == null
-                  ? 'Mặt này không đủ chỗ. Hãy chọn mặt khác hoặc thu nhỏ các ngăn hiện có.'
+                  ? 'Cả hai mặt đều thiếu chỗ. Hãy dời hoặc bỏ một ngăn trước khi thêm.'
+                  : free.side != desired.side
+                  ? 'Mặt này đã kín. Bạn muốn thêm ngăn sang mặt còn lại?'
                   : 'Chỗ này đã có ngăn. Bạn muốn thêm vào khoảng trống gần nhất?',
               free == null ? null : 'Dùng chỗ trống',
             ) ||
@@ -148,10 +177,15 @@ class _InteriorState extends State<InteriorDesigner> {
         final size = source.rect.size;
         final w = shrink && size.width > box.width ? box.width : size.width;
         final h = shrink && size.height > box.height ? box.height : size.height;
+        final safe = widget.guide.enforce(source.type, Size(w, h));
         return (
           type: source.type,
           side: target.side,
-          rect: fit(box.center.dx - w / 2, box.center.dy - h / 2, Size(w, h)),
+          rect: fit(
+            box.center.dx - safe.width / 2,
+            box.center.dy - safe.height / 2,
+            safe,
+          ),
         );
       }
 
@@ -213,12 +247,17 @@ class _InteriorState extends State<InteriorDesigner> {
       final y = b.top + delta.dy / h;
       final target = resize ? base.side : (local.dx > (pitch + w) / 2 ? 1 : 0);
       pointer = Offset((local.dx - target * pitch) / w, local.dy / h);
+      final min = widget.guide.minimum(base.type);
       final next = resize
           ? Rect.fromLTWH(
               b.left,
               b.top,
-              (b.width + delta.dx / w).clamp(.15, 1 - b.left).toDouble(),
-              (b.height + delta.dy / h).clamp(.09, 1 - b.top).toDouble(),
+              (b.width + delta.dx / w)
+                  .clamp(min.width, (1 - b.left).clamp(min.width, 1.0))
+                  .toDouble(),
+              (b.height + delta.dy / h)
+                  .clamp(min.height, (1 - b.top).clamp(min.height, 1.0))
+                  .toDouble(),
             )
           : fit(x + (base.side - target) * pitch / w, y, b.size);
       setState(() => live = (type: p.type, side: target, rect: next));
@@ -256,6 +295,31 @@ class _InteriorState extends State<InteriorDesigner> {
             if (active)
               Positioned(
                 right: 0,
+                top: 0,
+                child: Tooltip(
+                  message: 'Xóa ngăn',
+                  child: GestureDetector(
+                    key: const ValueKey('delete-pocket'),
+                    onTap: removeSelected,
+                    child: Container(
+                      width: 20,
+                      height: 20,
+                      decoration: const BoxDecoration(
+                        color: Colors.black87,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.close,
+                        color: Colors.white,
+                        size: 16,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if (active)
+              Positioned(
+                right: 0,
                 bottom: 0,
                 child: GestureDetector(
                   key: const ValueKey('resize'),
@@ -283,6 +347,26 @@ class _InteriorState extends State<InteriorDesigner> {
         ),
       ),
     );
+  }
+
+  void removeSelected() {
+    if (!valid) return;
+    side = items[selected].side;
+    final next = items.toList()..removeAt(selected);
+    choose(-1);
+    widget.update(next);
+  }
+
+  String details(InnerPocket p) {
+    final size = p.rect.size;
+    final panel = widget.guide.panel;
+    return 'Ước tính · ' +
+        widget.guide.label(p.type, size) +
+        ' · ' +
+        (size.width * panel.width).toStringAsFixed(1) +
+        ' × ' +
+        (size.height * panel.height).toStringAsFixed(1) +
+        ' cm';
   }
 
   Widget board() => Center(
@@ -373,6 +457,7 @@ class _InteriorState extends State<InteriorDesigner> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final current = valid ? items[selected].type : -1;
+    final overlap = items.asMap().entries.any((e) => !clear(e.value, {e.key}));
     final options = ListView(
       children: [
         Row(
@@ -392,17 +477,27 @@ class _InteriorState extends State<InteriorDesigner> {
             ),
             if (valid)
               TextButton(
-                onPressed: () {
-                  final list = items.toList()..removeAt(selected);
-                  choose(-1);
-                  widget.update(list);
-                },
+                onPressed: removeSelected,
                 child: const Text('Bỏ ngăn'),
               ),
           ],
         ),
+        if (overlap)
+          Text(
+            'Có ngăn bị chồng sau khi áp dụng kích thước tối thiểu. Chọn ngăn bên dưới để dời hoặc bỏ.',
+            style: TextStyle(color: scheme.error),
+          ),
+        if (valid)
+          Text(
+            details(live ?? items[selected]),
+            style: TextStyle(
+              color: scheme.primary,
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+            ),
+          ),
         const Text(
-          'Thả lên ngăn khác để đổi chỗ. Kéo góc để đổi kích thước. Nhấn giữ mẫu rồi thả vào balo để thêm.',
+          'Thả lên ngăn khác để đổi chỗ. Kéo góc để đổi kích thước. Kéo mẫu lên balo để thêm.',
           style: TextStyle(fontSize: 12),
         ),
         const SizedBox(height: 8),
@@ -414,12 +509,13 @@ class _InteriorState extends State<InteriorDesigner> {
               for (int i = 0; i < pocketTypes.length; i++)
                 SizedBox(
                   width: (c.maxWidth - 12) / 3,
-                  child: LongPressDraggable<int>(
+                  child: Draggable<int>(
+                    key: ValueKey('catalog-$i'),
                     data: i,
                     dragAnchorStrategy: pointerDragAnchorStrategy,
                     onDragStarted: () => setState(() => adding = true),
                     onDragEnd: (_) => setState(() => adding = false),
-                    delay: const Duration(milliseconds: 220),
+
                     feedback: SizedBox(
                       width: 105,
                       height: 70,
@@ -444,7 +540,7 @@ class _InteriorState extends State<InteriorDesigner> {
                           padding: const EdgeInsets.all(5),
                           child: Column(
                             children: [
-                              SizedBox(height: 42, child: _Pocket(i)),
+                              SizedBox(height: 36, child: _Pocket(i)),
                               Text(
                                 pocketTypes[i],
                                 textAlign: TextAlign.center,
@@ -464,6 +560,13 @@ class _InteriorState extends State<InteriorDesigner> {
           ),
         ),
 
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text(
+            'Mỗi chiều tối thiểu 25% mặt trong. Cỡ màn hình chỉ tham khảo. Đối chiếu thân máy với kích thước ngăn (rộng × cao).',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
         Wrap(
           spacing: 6,
           children: [

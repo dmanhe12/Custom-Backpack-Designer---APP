@@ -17,14 +17,77 @@ const pocketTypes = [
 // Coordinates are fractions of one panel's usable lining.
 typedef InnerPocket = ({int type, int side, Rect rect});
 const defaultInterior = <InnerPocket>[
-  (type: 0, side: 0, rect: Rect.fromLTWH(.01, 0, .98, .30)),
-  (type: 1, side: 0, rect: Rect.fromLTWH(.01, .31, .73, .25)),
-  (type: 2, side: 0, rect: Rect.fromLTWH(.75, .31, .24, .25)),
-  (type: 3, side: 0, rect: Rect.fromLTWH(.01, .57, .98, .2)),
-  (type: 4, side: 0, rect: Rect.fromLTWH(.01, .78, .48, .22)),
-  (type: 5, side: 0, rect: Rect.fromLTWH(.51, .78, .48, .22)),
-  (type: 1, side: 1, rect: Rect.fromLTWH(.01, .06, .98, .68)),
+  (type: 0, side: 0, rect: Rect.fromLTWH(.01, .01, .98, .98)),
+  (type: 1, side: 1, rect: Rect.fromLTWH(0, 0, .70, .74)),
+  (type: 2, side: 1, rect: Rect.fromLTWH(0, .75, .345, .25)),
+  (type: 3, side: 1, rect: Rect.fromLTWH(.35, .75, .345, .25)),
+  (type: 4, side: 1, rect: Rect.fromLTWH(.70, 0, .30, .49)),
+  (type: 5, side: 1, rect: Rect.fromLTWH(.70, .50, .30, .49)),
 ];
+
+// Estimated usable lining in cm until measured dimensions are available.
+class PocketGuide {
+  final Size panel;
+  PocketGuide(int liters)
+    : panel = liters < 16
+          ? const Size(26, 36)
+          : liters < 23
+          ? const Size(30, 42)
+          : const Size(33, 46);
+  static const profiles = <int, List<(double, double, String)>>{
+    0: [
+      (22, 31, 'Laptop 13″'),
+      (23, 33, 'Laptop 14″'),
+      (25, 37, 'Laptop 15,6″'),
+      (26, 38, 'Laptop 16″'),
+    ],
+    1: [(18, 25.5, 'B5'), (21.5, 30.2, 'A4')],
+    4: [(4, 16, 'Bút 15 cm')],
+    5: [(7.8, 16, 'Điện thoại 6,1″'), (8.4, 17.2, 'Điện thoại 6,7″')],
+  };
+  Size minimum(int t) {
+    final spec = profiles[t]?.first;
+    if (spec == null) return const Size(.25, .25);
+    return Size(
+      (spec.$1 / panel.width).clamp(.25, 1.0).toDouble(),
+      (spec.$2 / panel.height).clamp(.25, 1.0).toDouble(),
+    );
+  }
+
+  String label(int t, Size size) {
+    final w = size.width * panel.width, h = size.height * panel.height;
+    final options = profiles[t];
+    if (options == null) return pocketTypes[t];
+    for (final spec in options.reversed) {
+      if (w + 1e-6 >= spec.$1 && h + 1e-6 >= spec.$2) return spec.$3;
+    }
+    return 'Chưa đủ cho ' + options.first.$3;
+  }
+
+  Size enforce(int t, Size size) {
+    final m = minimum(t);
+    return Size(
+      size.width.clamp(m.width, 1.0).toDouble(),
+      size.height.clamp(m.height, 1.0).toDouble(),
+    );
+  }
+
+  InnerPocket normalize(InnerPocket p) {
+    final r = p.rect;
+    final size = enforce(p.type, r.size);
+    return (
+      type: p.type,
+      side: p.side,
+      rect:
+          Offset(
+            r.left.clamp(0.0, 1 - size.width).toDouble(),
+            r.top.clamp(0.0, 1 - size.height).toDouble(),
+          ) &
+          size,
+    );
+  }
+}
+
 List<List<num>> encodeInterior(List<InnerPocket> items) => [
   for (final p in items)
     [p.type, p.side, p.rect.left, p.rect.top, p.rect.width, p.rect.height],
@@ -134,7 +197,7 @@ class Design {
     this.leftPocketPos = 'Dưới',
     this.swapSides = false,
     this.charm = false,
-    this.interior = defaultInterior,
+    List<InnerPocket> interior = defaultInterior,
     this.charmId = 0,
     this.charmPos = 'Trái',
     this.waterBottle = false,
@@ -145,7 +208,8 @@ class Design {
     this.sticker = 'Không gắn',
     this.monogram = '',
     this.monogramColor = 'Nâu đậm',
-  }) : model = canonicalModel(model),
+  }) : _interior = interior,
+       model = canonicalModel(model),
        zipper = zipperByName(zipper).name,
        material = material == 'Canvas dệt thô' ? 'Canvas' : material,
        color =
@@ -167,14 +231,21 @@ class Design {
     }
   }
 
-  List<InnerPocket> interior;
+  List<InnerPocket> _interior;
+  List<InnerPocket> get interior {
+    final guide = PocketGuide(liters);
+    return List.unmodifiable(_interior.map(guide.normalize));
+  }
+
+  set interior(List<InnerPocket> value) => _interior = value;
+
   String get interiorSummary => interior.isEmpty
       ? 'Trống'
       : [
           for (final p in interior)
             (p.side == 0 ? 'Trái' : 'Phải') +
                 ' · ' +
-                pocketTypes[p.type] +
+                PocketGuide(liters).label(p.type, p.rect.size) +
                 ' ' +
                 (p.rect.width * 100).round().toString() +
                 '×' +

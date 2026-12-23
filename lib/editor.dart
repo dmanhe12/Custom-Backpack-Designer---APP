@@ -2385,6 +2385,7 @@ class _DesignerState extends State<Designer> {
             child: inside
                 ? InteriorDesigner(
                     d.interior,
+                    PocketGuide(d.liters),
                     (layout) =>
                         change(() => d.interior = List.unmodifiable(layout)),
                   )
