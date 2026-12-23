@@ -589,6 +589,12 @@ class _CatalogPageState extends State<CatalogPage> {
     final previewDesign = Design(p.id, color: activeColor);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final is3D =
+        p.id == 'Laptop' ||
+        p.id == 'Thể thao' ||
+        p.id == 'Mint Green' ||
+        p.id == 'Pale Trail';
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -597,24 +603,22 @@ class _CatalogPageState extends State<CatalogPage> {
           Stack(
             children: [
               Container(
-                height: 180,
+                height: 205,
                 width: double.infinity,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      p.previewBgColor,
-                      p.previewBgColor.withValues(alpha: 0.55),
-                    ],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
-                ),
+                color: isDark ? Colors.white10 : const Color(0xfff6f6f7),
+                padding: const EdgeInsets.all(10),
                 child: BagPreview(previewDesign, -.45),
               ),
               Positioned(
-                right: 6,
-                top: 6,
+                right: 10,
+                top: 10,
                 child: IconButton.filledTonal(
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.white.withValues(alpha: 0.9),
+                    foregroundColor: shop.favorites.contains(p.id)
+                        ? const Color(0xffd51243)
+                        : const Color(0xff333333),
+                  ),
                   tooltip: 'Yêu thích ${p.name}',
                   onPressed: () {
                     if (!shop.favorites.add(p.id)) shop.favorites.remove(p.id);
@@ -624,18 +628,56 @@ class _CatalogPageState extends State<CatalogPage> {
                     shop.favorites.contains(p.id)
                         ? Icons.favorite
                         : Icons.favorite_border,
+                    size: 19,
                   ),
                 ),
               ),
               Positioned(
-                top: 14,
-                left: 16,
-                child: Text(
-                  p.category,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: const Color(0xff34443d),
-                    fontWeight: FontWeight.w600,
-                  ),
+                top: 12,
+                left: 12,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.94),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        p.category,
+                        style: const TextStyle(
+                          color: Color(0xff111111),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (is3D) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xff0f1115),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Text(
+                          'MẪU 3D',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ],
@@ -647,15 +689,39 @@ class _CatalogPageState extends State<CatalogPage> {
               children: [
                 Row(
                   children: [
-                    Expanded(
-                      child: Text(
-                        '${p.name} · ${p.liters} lít',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w800,
+                    for (final c in p.supportedColors.take(5))
+                      Container(
+                        width: 14,
+                        height: 14,
+                        margin: const EdgeInsets.only(right: 5),
+                        decoration: BoxDecoration(
+                          color: c.color,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.black12),
                         ),
+                      ),
+                    const Spacer(),
+                    const Icon(
+                      Icons.star_rounded,
+                      size: 15,
+                      color: Color(0xffffb800),
+                    ),
+                    const SizedBox(width: 2),
+                    const Text(
+                      '4.9',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '${p.name} · ${p.liters} lít',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -665,7 +731,7 @@ class _CatalogPageState extends State<CatalogPage> {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Text(
                   p.description,
                   style: theme.textTheme.bodySmall?.copyWith(
@@ -673,7 +739,6 @@ class _CatalogPageState extends State<CatalogPage> {
                     height: 1.35,
                   ),
                 ),
-                const SizedBox(height: 14),
                 const Divider(height: 24),
                 Row(
                   children: [
