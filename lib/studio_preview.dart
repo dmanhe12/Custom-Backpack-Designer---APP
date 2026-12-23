@@ -29,6 +29,8 @@ class StudioPreview extends StatelessWidget {
         : Color.lerp(body, Colors.black, .35)!;
     int rgb(Color c) => c.toARGB32() & 0xffffff;
     final ink = rgb(monogramColorByName(d.monogramColor).color);
+    int tint(String name) =>
+        rgb(name == 'Đồng bộ' ? synced : accentColorByName(name).color);
     final options = d.toJson()
       ..remove('name')
       ..remove('id');
@@ -40,6 +42,11 @@ class StudioPreview extends StatelessWidget {
         if (d.customFabric) 'fabricKey': '${d.material}:${d.pattern}',
         if (d.pattern != null) 'pattern': d.pattern,
         'sizeScale': d.effectiveScale,
+        'frontShift': d.frontShift,
+        'leftRGB': tint(d.leftColor),
+        'rightRGB': tint(d.rightColor),
+        'leftScale': d.leftScale,
+        'rightScale': d.rightScale,
         'body': rgb(body),
         'accent': rgb(
           d.accentColor == 'Đồng bộ'
@@ -67,7 +74,9 @@ class StudioPreview extends StatelessWidget {
         encode(design, angle, pitch),
         fallback,
         key: surfaceKey ?? ValueKey(design.model),
-        asset: design.schoolAsset ?? 'index',
+        asset: design.model == 'Rolltop'
+            ? 'Rolltop'
+            : design.schoolAsset ?? 'index',
       ),
     );
   }

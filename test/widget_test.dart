@@ -58,6 +58,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Campus'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Phối nhanh'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Cuối tuần'));
     await tester.pumpAndSettle();
     expect(find.text('430.000 đ'), findsOneWidget);
@@ -155,7 +157,9 @@ void main() {
       await tap('Campus');
       await tap('Bỏ túi phải và màu nhấn');
       expect(find.text('Tải ảnh 4 mặt'), findsOneWidget);
+      await tap('Chọn loại túi');
       await tap('Túi bình nước');
+      await tap('Chọn loại túi');
       await tap('Túi khóa kéo');
       await tap('Thay túi');
       expect(find.text('450.000 đ'), findsOneWidget);

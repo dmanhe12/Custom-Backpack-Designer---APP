@@ -20,9 +20,12 @@ String formatDesignSummary(Design design) {
       'Màu sắc: Thân ${design.color} · Ngăn trước ${design.accentColor} · Quai ${design.strapColor} · Khóa ${design.zipper} (${design.zipperLayout})',
     )
     ..writeln(
+      'Ngăn trước: ${design.frontPosition} · ${(design.frontPocketScale * 100).round()}%',
+    )
+    ..writeln(
       design.mini
           ? design.pocketSummary
-          : 'Túi hông phải: ${design.pocket}\nHông trái: ${design.leftPocket}',
+          : 'Túi hông phải: ${design.sideSummary(false)}\nHông trái: ${design.sideSummary(true)}',
     )
     ..writeln('Phụ kiện & Cá nhân hóa: ${design.accessorySummary}')
     ..writeln('--- Chi tiết giá ---');

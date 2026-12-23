@@ -1,3 +1,7 @@
+import 'panel_images.dart';
+import 'charm_mesh.dart';
+import 'rolltop_zip.dart';
+
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -17,15 +21,15 @@ class BagPreview extends StatelessWidget {
   final double pitch;
   @override
   Widget build(BuildContext context) {
-    final fallback = FutureBuilder<ui.Image?>(
-      key: ValueKey((design.material, design.pattern)),
-      future: bagTexture(design.material, design.pattern),
+    final fallback = FutureBuilder<PanelImages>(
+      future: panelImages(design.material, design.sticker, design.pattern),
       builder: (_, snapshot) => CustomPaint(
         painter: BagPainter(
           design.copy(),
           angle,
           pitch: pitch,
-          tile: snapshot.data,
+          tile: snapshot.data?.$1,
+          decal: snapshot.data?.$2,
         ),
         size: Size.infinite,
       ),
@@ -71,8 +75,8 @@ class BagPreview extends StatelessWidget {
 
 // Rounded 3D surfaces with depth sorting, 2-axis orbit, material sheen, and directional light.
 class BagPainter extends CustomPainter {
-  BagPainter(this.design, this.angle, {this.pitch = 0, this.tile});
-  final ui.Image? tile;
+  BagPainter(this.design, this.angle, {this.pitch = 0, this.tile, this.decal});
+  final ui.Image? tile, decal;
   final Design design;
   final double angle;
   final double pitch;
@@ -257,7 +261,13 @@ class BagPainter extends CustomPainter {
     canvas.scale(1.0, height / 1.23);
 
     final fpScale = design.frontPocketScale.clamp(0.75, 1.25);
-    final spScale = design.sidePocketScale.clamp(0.75, 1.30);
+    final spScale = design.rightScale.clamp(0.75, 1.30);
+    Color sideColor(String? name) => name == null
+        ? frontPocketColor
+        : name == 'Đồng bộ'
+        ? Color.lerp(body, Colors.black, .35)!
+        : accentColorByName(name).color;
+
     final stScale = design.strapWidthScale.clamp(0.75, 1.30);
 
     // Shoulder straps & top handle
@@ -320,74 +330,58 @@ class BagPainter extends CustomPainter {
     final fpH = .44 * fpScale;
     final fpD = .18 * fpScale;
     final fpFrontZ = .42 + fpD;
-    part(0, .49, .42, fpW, fpH, fpD, frontPocketColor, cloth: true);
+    final centerY = .49 - design.frontShift * .09;
+    part(0, centerY, .42, fpW, fpH, fpD, frontPocketColor, cloth: true);
     final layout = design.zipperLayout;
-    if (layout != 'Dọc nhanh') {
-      // Lower horizontal front zipper + pull tab
-      part(
-        0,
-        .49 - fpH * .41,
-        fpFrontZ - .01,
-        fpW * .80,
-        .023,
-        .018,
-        zipColor,
-        specularOverride: 0.55,
-      );
-      part(
-        fpW * .60,
-        .49 - fpH * .30,
-        fpFrontZ + .01,
-        .042,
-        .075,
-        .02,
-        zipColor,
-        specularOverride: 0.65,
-      );
-    }
-    if (layout == 'Hai tầng' || layout == 'Đa ngăn') {
-      // Upper horizontal quick-access zipper + pull tab
-      part(0, -.06, .49, w * .60, .023, .02, zipColor, specularOverride: 0.55);
-      part(
-        -w * .44,
-        -.01,
-        .51,
-        .042,
-        .075,
-        .02,
-        zipColor,
-        specularOverride: 0.65,
-      );
-    }
-    if (layout == 'Dọc nhanh' || layout == 'Đa ngăn') {
-      // Vertical quick-access front zipper + pull tab
-      part(
-        w * .36,
-        .02,
-        .50,
-        .024,
-        .36,
-        .022,
-        zipColor,
-        specularOverride: 0.55,
-      );
-      part(
-        w * .36,
-        -.24,
-        .52,
-        .045,
-        .07,
-        .022,
-        zipColor,
-        specularOverride: 0.65,
-      );
+    // A triangle uses a duplicated last corner in the quad painter.
+    void zipper(
+      double x,
+      double y,
+      double z,
+      double length, {
+      bool vertical = false,
+    }) {
+      final pts = List.generate(zipPoints.length ~/ 3, (i) {
+        final u = zipPoints[i * 3] * length, v = zipPoints[i * 3 + 1] * length;
+        return project(
+          x + (vertical ? -v : u),
+          y - (vertical ? u : v),
+          z + zipPoints[i * 3 + 2] * length,
+        );
+      });
+      for (int i = 0; i < zipIndices.length; i += 3) {
+        final a = pts[zipIndices[i]],
+            b = pts[zipIndices[i + 1]],
+            c = pts[zipIndices[i + 2]];
+        faces.add((depth: (a.z + b.z + c.z) / 3, start: colors.length));
+        for (final point in [a, b, c, c]) {
+          positions
+            ..add(point.x)
+            ..add(point.y);
+          colors.add(zipColor.toARGB32());
+          if (textured) {
+            texels
+              ..add(5.5)
+              ..add(5.5);
+          }
+        }
+      }
     }
 
+    if (layout != 'Dọc nhanh') {
+      zipper(0, centerY - fpH * .41, fpFrontZ, fpW * 1.6);
+    }
+    if (layout == 'Hai tầng' || layout == 'Đa ngăn') {
+      zipper(0, centerY + fpH * .12, fpFrontZ, fpW * 1.38);
+    }
+    if (layout == 'Dọc nhanh' || layout == 'Đa ngăn') {
+      zipper(fpW * .54, centerY, fpFrontZ, fpH * 1.26, vertical: true);
+    }
     // Front reflective strip
     if (design.reflective) {
       part(
         0,
-        .49 + fpH * .52,
+        centerY + fpH * .52,
         fpFrontZ,
         fpW * .82,
         .042,
@@ -480,7 +474,7 @@ class BagPainter extends CustomPainter {
         spW,
         spH,
         spD,
-        frontPocketColor,
+        sideColor(design.rightTint),
         canvasOnly: !isZip,
         cloth: true,
       );
@@ -534,10 +528,14 @@ class BagPainter extends CustomPainter {
 
     // Left-side pocket / USB port (or swapped to right)
     if (design.leftPocket == 'Túi lưới') {
-      final meshColor = Color.lerp(frontPocketColor, Colors.black, 0.25)!;
-      final spW = .19 * spScale;
-      final spH = .45 * spScale;
-      final spD = .24 * spScale;
+      final meshColor = Color.lerp(
+        sideColor(design.leftTint),
+        Colors.black,
+        0.25,
+      )!;
+      final spW = .19 * design.leftScale;
+      final spH = .45 * design.leftScale;
+      final spD = .24 * design.leftScale;
       final py = sideY(design.leftPocketPos);
       part(
         leftSign * w,
@@ -565,39 +563,71 @@ class BagPainter extends CustomPainter {
         leftSign * (w + .02),
         py,
         .04,
-        .08 * spScale,
-        .16 * spScale,
-        .11 * spScale,
-        const Color(0xff23262b),
+        .08 * design.leftScale,
+        .16 * design.leftScale,
+        .11 * design.leftScale,
+        design.leftTint == null
+            ? const Color(0xff23262b)
+            : sideColor(design.leftTint),
         specularOverride: 0.3,
       );
       part(
-        leftSign * (w + .02 + .07 * spScale),
+        leftSign * (w + .02 + .07 * design.leftScale),
         py,
         .04,
         .02,
-        .08 * spScale,
-        .05 * spScale,
+        .08 * design.leftScale,
+        .05 * design.leftScale,
         const Color(0xffdce3ea),
         specularOverride: 0.75,
       );
     }
 
-    // Front charm with selectable position
-    if (design.charm) {
-      final (cx, cy, cz) = switch (design.charmPos) {
-        'Phải' => (.57, .44, .60),
-        'Đỉnh' => (-.26, -1.12, .22),
-        _ => (-.57, .44, .60),
-      };
-      part(cx, cy, cz, .085, .16, .055, const Color(0xffe6a33a));
+    final charm = design.charm ? CharmMesh(design.charmId) : null;
+    final offset = colors.length;
+    if (charm != null) {
+      final top = design.charmPos == 'Đỉnh';
+      final x = top ? 0.0 : (design.charmPos == 'Phải' ? 1 : -1) * fpW * .74;
+      final y = top ? -.94 : centerY - fpH * .41;
+      final z = top ? .58 : fpFrontZ + .112;
+      final p = charm.points;
+      final depths = Float32List(charm.colors.length);
+      for (int i = 0; i < depths.length; i++) {
+        final a = project(
+          x + p[3 * i] * .62,
+          y - p[3 * i + 1] * .62,
+          z + p[3 * i + 2] * .62,
+        );
+        positions
+          ..add(a.x)
+          ..add(a.y);
+        depths[i] = a.z;
+        colors.add(charm.colors[i]);
+        if (textured) {
+          texels
+            ..add(5.5)
+            ..add(5.5);
+        }
+      }
+      final idx = charm.indices;
+      for (int i = 0; i < idx.length; i += 3) {
+        faces.add((
+          start: -1 - i,
+          depth: (depths[idx[i]] + depths[idx[i + 1]] + depths[idx[i + 2]]) / 3,
+        ));
+      }
     }
-
     faces.sort((a, b) => a.depth.compareTo(b.depth));
     // Keep the original depth order for both fabric and hardware.
     final indices = Uint16List(faces.length * 6);
     var cursor = 0;
     for (final face in faces) {
+      if (face.start < 0) {
+        for (int k = 0; k < 3; k++) {
+          indices[cursor++] = offset + charm!.indices[-1 - face.start + k];
+        }
+        continue;
+      }
       for (final corner in const [0, 1, 2, 0, 2, 3]) {
         indices[cursor++] = face.start + corner;
       }
@@ -607,7 +637,7 @@ class BagPainter extends CustomPainter {
       Float32List.fromList(positions),
       colors: Int32List.fromList(colors),
       textureCoordinates: textured ? Float32List.fromList(texels) : null,
-      indices: indices,
+      indices: Uint16List.sublistView(indices, 0, cursor),
     );
     final paint = Paint()..color = Colors.white;
     if (textured) {
@@ -665,31 +695,20 @@ class BagPainter extends CustomPainter {
       canvas.restore();
     }
 
-    // Render front sticker emblem when facing viewer
-    final stickerOpt = stickerByName(design.sticker);
-    if (stickerOpt.symbol.isNotEmpty && cs > 0.25) {
-      final stickerPos = project(-w * .36, .54, fpFrontZ + .02);
-      final tp = TextPainter(
-        text: TextSpan(
-          text: stickerOpt.symbol,
-          style: const TextStyle(
-            color: Color(0xffffd54f),
-            fontSize: 20,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
+    if (decal != null && cs > .25) {
+      final center = project(-w * .31, centerY + .06, fpFrontZ + .02);
       canvas.save();
-      canvas.translate(stickerPos.x, stickerPos.y);
-      canvas.scale(0.012 * cs, 0.012);
-      tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+      canvas.translate(center.x, center.y);
+      canvas.skew(0, -sn * st / cs);
+      canvas.scale(cs, ct);
+      drawDecal(canvas, decal!, .35 * fpScale);
       canvas.restore();
     }
   }
 
   @override
   bool shouldRepaint(BagPainter old) =>
+      decal != old.decal ||
       tile != old.tile ||
       angle != old.angle ||
       pitch != old.pitch ||

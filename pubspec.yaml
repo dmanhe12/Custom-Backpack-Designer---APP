@@ -72,6 +72,16 @@ flutter:
     - assets/models/sport.mesh
     - assets/models/mini.mesh
     - assets/textures/
+    - assets/laptop/sticker0.png
+    - assets/laptop/sticker1.png
+    - assets/laptop/sticker2.png
+    - assets/laptop/sticker3.png
+    - assets/laptop/sticker4.png
+    - assets/laptop/charm0.png
+    - assets/laptop/charm1.png
+    - assets/laptop/charm2.png
+    - assets/laptop/charm3.png
+    - assets/laptop/Rolltop.html
     - assets/laptop/index.html
     - assets/laptop/Mint.html
     - assets/laptop/Mint.png

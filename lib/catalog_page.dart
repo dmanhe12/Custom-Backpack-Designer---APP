@@ -1124,14 +1124,18 @@ class Comparison extends StatelessWidget {
       ['Chất liệu', a.material, b.material],
       ['Vị trí khóa', a.zipperLayout, b.zipperLayout],
       ['Màu thân', a.color, b.color],
-      ['Ngăn trước', a.accentColor, b.accentColor],
       [
-        a.mini || b.mini ? 'Túi hông' : 'Túi hông phải',
-        a.mini ? a.pocketChoice : a.pocket,
-        b.mini ? b.pocketChoice : b.pocket,
+        'Ngăn trước',
+        for (final d in [a, b])
+          '${d.accentColor} · ${d.frontPosition} · ${(d.frontPocketScale * 100).round()}%',
+      ],
+      [
+        'Túi hông phải',
+        a.mini ? a.pocketSummary : a.sideSummary(false),
+        b.mini ? b.pocketSummary : b.sideSummary(false),
       ],
       if (!a.mini || !b.mini)
-        ['Hông trái', a.mini ? '—' : a.leftPocket, b.mini ? '—' : b.leftPocket],
+        ['Hông trái', a.sideSummary(true), b.sideSummary(true)],
       ['Phụ kiện', a.accessorySummary, b.accessorySummary],
       for (final k in {...mapA.keys, ...mapB.keys})
         [k, money(mapA[k] ?? 0), money(mapB[k] ?? 0)],

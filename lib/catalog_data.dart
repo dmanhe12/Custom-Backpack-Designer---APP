@@ -437,15 +437,17 @@ class StickerOption {
 
   final String name;
   final String symbol;
+  String get asset=>'assets/laptop/$symbol.png';
   final int surcharge;
 }
 
 const List<StickerOption> defaultStickers = [
   StickerOption(name: 'Không gắn', symbol: '', surcharge: 0),
-  StickerOption(name: 'Ngôi sao', symbol: '★', surcharge: 20000),
-  StickerOption(name: 'Tia sét', symbol: '⚡', surcharge: 20000),
-  StickerOption(name: 'Trái tim', symbol: '♥', surcharge: 20000),
-  StickerOption(name: 'Kim cương', symbol: '◆', surcharge: 20000),
+  StickerOption(name: 'Mèo cà chua', symbol: 'sticker0', surcharge: 20000),
+  StickerOption(name: 'Ngôi sao', symbol: 'sticker1', surcharge: 20000),
+  StickerOption(name: 'Mặt cười', symbol: 'sticker2', surcharge: 20000),
+  StickerOption(name: 'Cầu vồng', symbol: 'sticker3', surcharge: 20000),
+  StickerOption(name: 'Lucky', symbol: 'sticker4', surcharge: 20000),
 ];
 
 const _charm = AccessoryOption(
